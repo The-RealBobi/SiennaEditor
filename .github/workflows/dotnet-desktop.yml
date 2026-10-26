@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: The-RealBobi/CFGBINManager
-          ref: 822cdd3f781629cea6e208cc580d5391993382db # 1.0.3
+          ref: 420b060d691c393c4d8f3e2ea8ea22cca34905fc # 1.0.4
           path: dependency/CFGBINManager
           persist-credentials: false
 
