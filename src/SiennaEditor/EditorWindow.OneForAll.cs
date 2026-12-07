@@ -141,8 +141,12 @@ public sealed partial class EditorWindow
 
         void SetBatchFile(IReadOnlyList<IStorageItem> selection)
         {
-            if (selection.Count != 1 || selection[0] is not IStorageFile file
-                || !file.Name.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase) || file.TryGetLocalPath() is not string path)
+            SetBatchFilePath(selection is [IStorageFile file] ? file.TryGetLocalPath() : null);
+        }
+
+        void SetBatchFilePath(string? path)
+        {
+            if (path is null || !path.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase))
             {
                 status.Text = "Choose one local .batchcfg file.";
                 return;
@@ -187,6 +191,11 @@ public sealed partial class EditorWindow
             token.ThrowIfCancellationRequested();
             if (files.Count > 0) SetBatchFile(files);
         });
+        AllowPathDrop<IStorageFile>(batchFile, path => RunOneForAll("Cannot open batchCFG", _ =>
+        {
+            SetBatchFilePath(path);
+            return Task.CompletedTask;
+        }));
         DragDrop.SetAllowDrop(tabs, true);
         tabs.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {

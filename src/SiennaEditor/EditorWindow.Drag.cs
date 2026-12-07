@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using CFGBINManager;
 
@@ -8,6 +10,29 @@ namespace SiennaEditor;
 
 public sealed partial class EditorWindow
 {
+    private static void AllowPathDrop<T>(TextBox field, Func<string, Task> acceptPath) where T : IStorageItem
+    {
+        DragDrop.SetAllowDrop(field, true);
+        field.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = field.IsEffectivelyEnabled && e.DataTransfer.Contains(DataFormat.File)
+                ? e.DragEffects & DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        field.AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            e.Handled = true;
+            if (!field.IsEffectivelyEnabled || e.DataTransfer.TryGetFiles() is not [T item]
+                || item.TryGetLocalPath() is not string path)
+            {
+                e.DragEffects = DragDropEffects.None;
+                return;
+            }
+
+            await acceptPath(path);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
     private RecordBranch? dragSource;
     private RecordBranch? dragTarget;
     private ListBoxItem? dragMarker;
