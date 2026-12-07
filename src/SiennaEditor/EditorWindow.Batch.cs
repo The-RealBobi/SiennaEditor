@@ -21,6 +21,8 @@ public sealed partial class EditorWindow
         };
         var input = new TextBox { IsReadOnly = true, PlaceholderText = "Select a folder containing BIN files" };
         var output = new TextBox { IsReadOnly = true, PlaceholderText = "Select an output folder" };
+        Avalonia.Automation.AutomationProperties.SetAutomationId(input, "batch-source-folder");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(output, "batch-output-folder");
         var browse = new Button { Content = "Browse…" };
         var browseOutput = new Button { Content = "Browse…" };
         var recursive = new CheckBox { Content = "Recursive batch" };
@@ -46,13 +48,25 @@ public sealed partial class EditorWindow
         var export = new Button { Content = "Export", IsEnabled = false };
         var close = new Button { Content = "Close" };
         bool running = false; CancellationTokenSource? cancellation = null;
+        Task SetFolder(TextBox field, string path)
+        {
+            if (!running)
+            {
+                field.Text = path;
+                export.IsEnabled = !string.IsNullOrEmpty(input.Text);
+                summary.Text = "";
+            }
+            return Task.CompletedTask;
+        }
+        AllowPathDrop<IStorageFolder>(input, path => SetFolder(input, path));
+        AllowPathDrop<IStorageFolder>(output, path => SetFolder(output, path));
         async Task PickFolder(TextBox destination)
         {
             try
             {
                 var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Select folder", AllowMultiple = false });
-                if (folders.Count == 1) destination.Text = folders[0].TryGetLocalPath() ?? throw new IOException("Choose a local folder.");
-                export.IsEnabled = !string.IsNullOrEmpty(input.Text);
+                if (folders.Count == 1)
+                    await SetFolder(destination, folders[0].TryGetLocalPath() ?? throw new IOException("Choose a local folder."));
             }
             catch (Exception error) { summary.Text = "Cannot select folder: " + error.Message; }
         }

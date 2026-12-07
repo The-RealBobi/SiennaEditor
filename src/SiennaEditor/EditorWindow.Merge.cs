@@ -69,6 +69,8 @@ public sealed partial class EditorWindow
         };
         var currentPath = new TextBox { IsReadOnly = true, PlaceholderText = "File 1" };
         var incomingPath = new TextBox { IsReadOnly = true, PlaceholderText = "File 2" };
+        AutomationProperties.SetAutomationId(currentPath, "merge-file-1");
+        AutomationProperties.SetAutomationId(incomingPath, "merge-file-2");
         var pickCurrent = new Button { Content = "Browse…" }; var pickIncoming = new Button { Content = "Browse…" };
         Grid FileRow(string label, TextBox text, Button browse)
         {
@@ -333,7 +335,15 @@ public sealed partial class EditorWindow
                 var files = await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 { Title = isCurrent ? "Select File 1" : "Select File 2", AllowMultiple = false, FileTypeFilter = [DocumentFileType, FilePickerFileTypes.All] });
                 if (files.Count != 1) return;
-                string path = files[0].TryGetLocalPath() ?? throw new IOException("Choose a local file.");
+                await LoadInput(isCurrent, files[0].TryGetLocalPath() ?? throw new IOException("Choose a local file."));
+            }
+            catch (Exception error) { summary.Text = "Cannot select merge input: " + error.Message; }
+        }
+        async Task LoadInput(bool isCurrent, string path)
+        {
+            if (working) return;
+            try
+            {
                 SetWorking(true); ClearAnalysis(); compatible = false; summary.Text = "Loading file…";
                 var loaded = await Task.Run(() => DocumentFiles.Read(path, chosenCatalog));
                 if (isCurrent) { currentFile = loaded; currentPath.Text = path; }
@@ -350,6 +360,8 @@ public sealed partial class EditorWindow
             catch (Exception error) { analyze.IsEnabled = false; summary.Text = "Cannot load merge inputs: " + error.Message; }
             finally { SetWorking(false); }
         }
+        AllowPathDrop<IStorageFile>(currentPath, path => LoadInput(true, path));
+        AllowPathDrop<IStorageFile>(incomingPath, path => LoadInput(false, path));
         pickCurrent.Click += async (_, _) => await Pick(true); pickIncoming.Click += async (_, _) => await Pick(false);
         analyze.Click += async (_, _) =>
         {
