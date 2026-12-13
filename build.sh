@@ -5,15 +5,20 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rid="$1"
 case "$rid" in osx-arm64|osx-x64|win-x64|win-arm64|linux-x64|linux-arm64) ;; *) echo "Unsupported runtime: $rid" >&2; exit 2 ;; esac
 version="$(sed -nE 's/.*<VersionPrefix>([^<]+)<\/VersionPrefix>.*/\1/p' "$root/Directory.Build.props")"
-output="$root/dist/$rid"
+mkdir -p "$root/dist"
+output="$(mktemp -d "$root/dist/.build-$rid.XXXXXXXX")"
+trap 'rm -rf -- "$output"' EXIT
 dotnet publish "$root/src/SiennaEditor/SiennaEditor.csproj" -c Release -r "$rid" --self-contained true -o "$output" \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false
+  -p:TargetFrameworks=net10.0 -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false
 archive="$root/dist/Sienna Editor-$version-$rid.zip"
 if [[ "$rid" == osx-* ]]; then
   bundle="$output/Sienna Editor.app"
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources/data"
   cp -R "$output/data/." "$bundle/Contents/Resources/data/"
+  cp -R "$output/licenses" "$bundle/Contents/Resources/"
+  mkdir -p "$bundle/Contents/Resources/lib"
+  cp "$output/CriFsV2Lib.dll" "$output/CriFsV2Lib.Definitions.dll" "$bundle/Contents/Resources/lib/"
   cp "$output/LICENSE" "$output/LICENSE-MATERIAL-DESIGN-ICONS.txt" "$bundle/Contents/Resources/"
   cp "$root/src/SiennaEditor/Assets/app.icns" "$bundle/Contents/Resources/app.icns"
   mv "$output/Sienna Editor" "$bundle/Contents/MacOS/Sienna Editor"
@@ -32,12 +37,16 @@ if [[ "$rid" == osx-* ]]; then
 </dict></plist>
 EOF
   chmod +x "$bundle/Contents/MacOS/Sienna Editor"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    codesign --force --sign - "$bundle"
+    codesign --verify --strict "$bundle"
+  fi
   rm -f "$archive"
   (cd "$output" && zip -q -r "$archive" "Sienna Editor.app")
 else
   executable="Sienna Editor"
   [[ "$rid" == win-* ]] && executable="$executable.exe"
   rm -f "$archive"
-  (cd "$output" && zip -q -r "$archive" "$executable" data LICENSE LICENSE-MATERIAL-DESIGN-ICONS.txt)
+  (cd "$output" && zip -q -r "$archive" "$executable" data LICENSE LICENSE-MATERIAL-DESIGN-ICONS.txt licenses CriFsV2Lib.dll CriFsV2Lib.Definitions.dll)
 fi
 echo "Created $archive"

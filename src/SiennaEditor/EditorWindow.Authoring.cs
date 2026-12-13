@@ -22,7 +22,7 @@ public sealed partial class EditorWindow
         {
             var previous = new ChildRule(oldParent.Name, source.Name);
             if (rules.Contains(previous) && !active.AuthoredChildren.Contains(previous))
-                throw new InvalidOperationException("That relationship belongs to the loaded Structure. Use a separate Structure to author different relationships.");
+                throw new InvalidOperationException(Translate("Ui.ThatRelationshipBelongsToTheLoadedStructure"));
             rules.Remove(previous);
         }
         if (newParent is not null && !ReferenceEquals(oldParent, newParent) && !IsBlockEntry(newParent.Name))
@@ -36,13 +36,13 @@ public sealed partial class EditorWindow
             copy.MoveT2bRows(start, count, destination);
             var after = RowParents(copy);
             CfgRow? expected = parentOrdinal < 0 ? null : copiedRows[parentOrdinal];
-            if (!ReferenceEquals(after[copiedRows[start]], expected)) throw new InvalidOperationException("This hierarchy requires compatible entry names or an explicit list block.");
+            if (!ReferenceEquals(after[copiedRows[start]], expected)) throw new InvalidOperationException(Translate("Ui.ThisHierarchyRequiresCompatibleEntryNamesOr"));
             foreach (var item in originalParents)
             {
                 if (ReferenceEquals(item.Key, source)) continue;
                 CfgRow? previous = item.Value is null ? null : copiedRows[oldPositions[item.Value]];
                 if (!ReferenceEquals(after[copiedRows[oldPositions[item.Key]]], previous))
-                    throw new InvalidOperationException("That relation would also reparent other entries with the same names. Use distinct entry names or explicit list blocks.");
+                    throw new InvalidOperationException(Translate("Ui.ThatRelationWouldAlsoReparentOtherEntries"));
             }
             byte[] result = BinCodec.Write(copy);
             _ = BinCodec.Read(result, candidate, width).GetRecordTree();
@@ -55,7 +55,7 @@ public sealed partial class EditorWindow
                 var loaded = session.Document!;
                 var relabeled = CfgTextCodec.Read(CfgTextCodec.Write(loaded), candidate);
                 if (!ParentPositions(loaded).SequenceEqual(ParentPositions(relabeled)))
-                    throw new InvalidOperationException("That Structure relation would change the hierarchy in another open file. Choose a separate Structure for this new document.");
+                    throw new InvalidOperationException(Translate("Ui.ThatStructureRelationWouldChangeTheHierarchy"));
             }
             var file = structureFiles.Single(file => ReferenceEquals(file.Root, catalogRoot));
             string text = candidateRoot.ToText(); _ = StructureCatalog.Parse(text);

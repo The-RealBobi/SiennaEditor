@@ -7,7 +7,7 @@ namespace SiennaEditor;
 internal sealed record BatchProgress(int Visited, int Total, string File);
 internal sealed record BatchResult(int Saved, int Skipped, int Visited, int Total, IReadOnlyList<string> Failures, bool Cancelled)
 {
-    public override string ToString() => $"{(Cancelled ? "Cancelled" : "Finished")}: {Saved:N0} exported, {Skipped:N0} skipped, {Failures.Count:N0} failed ({Visited:N0} / {Total:N0} files).";
+    public override string ToString() => Translate("Ui.ExportedSkippedFailedFiles", Translate(Cancelled ? "Ui.Cancelled" : "Ui.Finished"), Saved, Skipped, Failures.Count, Visited, Total);
 }
 
 internal enum DocumentExportFormat { Cfg, Bin, Json, Xml, Yaml }
@@ -29,7 +29,7 @@ internal static class DocumentFiles
     public static CfgDocument Read(string path, StructureCatalog catalog)
     {
         if (!IsBinaryFile(path) && !Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Choose a supported BIN or CFG file. Lua bytecode is not supported.");
+            throw new ArgumentException(Translate("Ui.ChooseASupportedBINOrCFGFile"));
         var document = Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase)
             ? CfgTextCodec.Read(File.ReadAllText(path, Encoding.UTF8), catalog) : BinCodec.Read(File.ReadAllBytes(path), catalog);
         _ = document.GetRecordTree();
@@ -112,7 +112,7 @@ internal static class DocumentFiles
         destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
         var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         if (pathComparer.Equals(destination, Path.TrimEndingDirectorySeparator(Path.GetFullPath(DataDirectory()))))
-            throw new IOException("The output folder is reserved for Structure catalogs.");
+            throw new IOException(Translate("Ui.TheOutputFolderIsReservedForStructure"));
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         string outputPrefix = Path.TrimEndingDirectorySeparator(destination) + Path.DirectorySeparatorChar;
         bool nestedOutput = !destination.Equals(source, comparison) && outputPrefix.StartsWith(Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar, comparison);
@@ -128,7 +128,7 @@ internal static class DocumentFiles
             string target = Path.Combine(destination, Path.GetDirectoryName(relative) ?? "", ExportFileName(relative, format));
             try
             {
-                if (!targets.Add(target)) throw new IOException("Another input produces the same output filename.");
+                if (!targets.Add(target)) throw new IOException(Translate("Ui.AnotherInputProducesTheSameOutputFilename"));
                 if (File.Exists(target) || protectedPaths.Contains(target)) skipped++;
                 else
                 {

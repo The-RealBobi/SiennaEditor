@@ -25,12 +25,13 @@ internal sealed class RecordBranch : INotifyPropertyChanged
     public bool IsClosing { get; }
     public int Depth { get; }
     public Thickness Indent => new(Depth * 16, 0, 0, 0);
-    public string Heading { get; }
+    private readonly string? heading;
+    public string Heading => heading ?? Translate("Ui.Records");
     private string search = "";
     private bool directMatch;
     public Avalonia.Controls.Documents.InlineCollection HeadingParts => SearchHighlight.Create(Heading, search);
     public double HeadingOpacity => search.Length > 0 && !directMatch ? 0.65 : 1;
-    public string SearchDescription => search.Length > 0 ? directMatch ? "Matching entry: " + Heading : "Context parent: " + Heading : Heading;
+    public string SearchDescription => search.Length > 0 ? directMatch ? Translate("Ui.MatchingEntry") + Heading : Translate("Ui.ContextParent") + Heading : Heading;
     public void SetSearch(string query, bool matches)
     {
         search = query; directMatch = matches;
@@ -38,10 +39,18 @@ internal sealed class RecordBranch : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new(nameof(HeadingOpacity)));
         PropertyChanged?.Invoke(this, new(nameof(SearchDescription)));
     }
+    public void UpdateLanguage()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(Heading)));
+        PropertyChanged?.Invoke(this, new(nameof(HeadingParts)));
+        PropertyChanged?.Invoke(this, new(nameof(SearchDescription)));
+        PropertyChanged?.Invoke(this, new(nameof(ToggleName)));
+    }
+
     public string? ListName { get; }
     public string Key => Record is null ? "list:" + ListName : "row:" + Record.Ordinal;
     public string Toggle => expanded ? "▾" : "▸";
-    public string ToggleName => (expanded ? "Collapse " : "Expand ") + Heading;
+    public string ToggleName => (expanded ? Translate("Ui.Collapse") : Translate("Ui.Expand")) + Heading;
     public override string ToString() => Heading;
     public bool IsExpanded
     {
@@ -60,14 +69,14 @@ internal sealed class RecordBranch : INotifyPropertyChanged
         ListName = node.ListName; Record = record; Parent = parent; Depth = parent is null ? 0 : parent.Depth + 1;
         IsClosing = isClosing;
         HasChildren = node.Children.Any(child => child.Row?.Name != blockEnd);
-        Heading = record?.Row.Name ?? node.ListName ?? "Records";
+        heading = record?.Row.Name ?? node.ListName;
         if (record is not null && blockEnd is not null && blockEnd.EndsWith("_END", StringComparison.Ordinal))
         {
             string name = blockEnd[..^4];
             if (record.Row.Name == name + "_BGN" || record.Row.Name == name + "_BEG" || record.Row.Name == name + "_BEGIN" || record.Row.Name == name + "_START")
-                Heading = name;
+                heading = name;
         }
-        if (record is not null) Heading += $"_{occurrence}";
+        if (record is not null) heading += $"_{occurrence}";
         expanded = parent is null;
     }
 }

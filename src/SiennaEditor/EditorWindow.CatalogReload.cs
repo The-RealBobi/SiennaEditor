@@ -8,13 +8,13 @@ public sealed partial class EditorWindow
     private async Task ReloadStructuresAsync()
     {
         if (editors.Any(field => field.IsLabelChanged))
-            throw new InvalidOperationException("Finish or restore the pending field name edits before reloading Structures.");
+            throw new InvalidOperationException(Translate("Ui.FinishOrRestoreThePendingFieldName"));
         var pending = editors.Where(field => field.IsChanged).Select(field => (Field: field, Value: field.Parse())).ToArray();
         var selected = current;
         var openSessions = sessions.Contains(active) ? sessions.ToArray() : sessions.Append(active).ToArray();
         var originals = openSessions.Select(session => (Session: session,
             File: structureFiles.SingleOrDefault(file => ReferenceEquals(file.Root, session.CatalogRoot))
-                ?? throw new InvalidOperationException("The active Structure catalog is unavailable for " + session.Title + "."),
+                ?? throw new InvalidOperationException(Translate("Ui.TheActiveStructureCatalogIsUnavailableFor") + session.Title + "."),
             Text: session.Document is null ? null : CfgTextCodec.Write(session.Document))).ToArray();
         var replacement = await Task.Run(() =>
         {
@@ -34,14 +34,14 @@ public sealed partial class EditorWindow
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
                 { throw new InvalidDataException(Path.GetFileName(path) + ": " + error.Message, error); }
             }
-            if (choices.Count == 0) throw new InvalidDataException("No Structure catalogs were found in data.");
+            if (choices.Count == 0) throw new InvalidDataException(Translate("Ui.NoStructureCatalogsWereFoundInData"));
             var documents = new List<(EditorSession Session, StructureChoice Choice, CfgDocument? Document)>();
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             foreach (var original in originals)
             {
                 var choice = choices.SingleOrDefault(choice => string.Equals(choice.File.Path, original.File.Path, comparison)
                     && string.Equals(choice.Catalog.ProfileName, original.Session.Catalog.ProfileName, StringComparison.Ordinal))
-                    ?? throw new InvalidDataException("The Structure catalog or profile used by " + original.Session.Title + " is missing: " + original.File.Path + " - " + (original.Session.Catalog.ProfileName ?? "Custom") + ".");
+                    ?? throw new InvalidDataException(Translate("Ui.TheStructureCatalogOrProfileUsedBy") + original.Session.Title + Translate("Ui.IsMissing") + original.File.Path + " - " + (original.Session.Catalog.ProfileName ?? Translate("Ui.Custom")) + ".");
                 CfgDocument? rebound = original.Text is null ? null : CfgTextCodec.Read(original.Text, choice.Catalog);
                 if (rebound is not null)
                 {

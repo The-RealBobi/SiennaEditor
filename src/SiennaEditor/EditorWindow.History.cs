@@ -11,8 +11,8 @@ public sealed partial class EditorWindow
     private static void ClearHistoryForCatalogChange(EditorSession session)
         => session.History.Reset(session.Dirty);
 
-    private async void UndoClicked(object? sender, RoutedEventArgs args) => await RunAsync("Undo", UndoAsync);
-    private async void RedoClicked(object? sender, RoutedEventArgs args) => await RunAsync("Redo", RedoAsync);
+    private async void UndoClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.Undo"), UndoAsync);
+    private async void RedoClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.Redo"), RedoAsync);
 
     private async Task UndoAsync()
     {
@@ -52,7 +52,7 @@ public sealed partial class EditorWindow
             {
                 var other = CfgTextCodec.Read(CfgTextCodec.Write(session.Document!), selected);
                 if (!ParentPositions(session.Document!).SequenceEqual(ParentPositions(other)))
-                    throw new InvalidOperationException("This history step would change the hierarchy in another open file. Close that file before restoring this step.");
+                    throw new InvalidOperationException(Translate("Ui.ThisHistoryStepWouldChangeTheHierarchy"));
             }
             var file = structureFiles.Single(file => ReferenceEquals(file.Root, catalogRoot));
             SaveCatalogText(file, root.ToText());

@@ -6,8 +6,8 @@ internal static class TextReplacement
 {
     public static IEnumerable<(CfgRow Row, int Index, CfgValue Value)> Find(CfgDocument document, string find, string replacement)
     {
-        if (find.Length == 0) throw new ArgumentException("Enter the text to find.");
-        if (replacement.Contains('\0')) throw new ArgumentException("Replacement text cannot contain a NUL character.");
+        if (find.Length == 0) throw new ArgumentException(Translate("Ui.EnterTheTextToFind"));
+        if (replacement.Contains('\0')) throw new ArgumentException(Translate("Ui.ReplacementTextCannotContainANULCharacter"));
         if (find == replacement) yield break;
 
         var rows = document.Format == BinaryFormat.T2b ? document.Rows : document.Lists.SelectMany(list => list.Rows);

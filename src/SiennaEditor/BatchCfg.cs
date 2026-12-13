@@ -24,7 +24,7 @@ internal static class BatchCfg
 
     public static string Write(IReadOnlyList<BatchDocumentEntry> entries, CancellationToken token)
     {
-        if (entries.Count == 0) throw new InvalidDataException("Select at least one document.");
+        if (entries.Count == 0) throw new InvalidDataException(Translate("Ui.SelectAtLeastOneDocument"));
         var output = new StringBuilder(Header + "\n");
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var catalogs = new Dictionary<StructureCatalog, int>(ReferenceEqualityComparer.Instance);
@@ -46,7 +46,7 @@ internal static class BatchCfg
             }
 
             string requested = NormalizeRelativePath(entry.RelativePath);
-            if (requested.Contains('/')) throw new InvalidDataException("Use only the document name when creating a batchCFG.");
+            if (requested.Contains('/')) throw new InvalidDataException(Translate("Ui.UseOnlyTheDocumentNameWhenCreating"));
             string name = requested;
             string extension = requested.EndsWith(".cfg.bin", StringComparison.OrdinalIgnoreCase) ? requested[^8..] : Path.GetExtension(requested);
             string stem = requested[..(requested.Length - extension.Length)];
@@ -65,7 +65,7 @@ internal static class BatchCfg
     {
         using var input = new StringReader(text);
         if (input.ReadLine()?.TrimStart('\uFEFF').TrimEnd() != Header)
-            throw new InvalidDataException("Unsupported batchCFG version.");
+            throw new InvalidDataException(Translate("Ui.UnsupportedBatchCFGVersion"));
         var catalogs = new List<StructureCatalog>();
         var entries = new List<BatchDocumentEntry>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -81,23 +81,23 @@ internal static class BatchCfg
                     string? profile = JsonSerializer.Deserialize<string>(line.AsSpan(8));
                     var root = StructureCatalog.Parse(ReadBlock("endcatalog"));
                     if (profile is null && root.ProfileNames.Count != 0)
-                        throw new InvalidDataException("A catalog with game profiles must name the selected profile.");
+                        throw new InvalidDataException(Translate("Ui.ACatalogWithGameProfilesMustName"));
                     catalogs.Add(profile is null ? root : root.ForProfile(profile));
                 }
                 else if (line.StartsWith("file ", StringComparison.Ordinal))
                 {
                     var file = JsonSerializer.Deserialize<FileHeader>(line.AsSpan(5), HeaderJson)
-                        ?? throw new InvalidDataException("Missing batchCFG file header.");
+                        ?? throw new InvalidDataException(Translate("Ui.MissingBatchCFGFileHeader"));
                     if (file.Path is null || (uint)file.Catalog >= catalogs.Count)
-                        throw new InvalidDataException("A batchCFG file needs a path and a preceding catalog.");
+                        throw new InvalidDataException(Translate("Ui.ABatchCFGFileNeedsAPathAnd"));
                     string path = NormalizeRelativePath(file.Path);
-                    if (!paths.Add(NameKey(path))) throw new InvalidDataException($"Duplicate batchCFG path: {path}.");
+                    if (!paths.Add(NameKey(path))) throw new InvalidDataException(Translate("Ui.DuplicateBatchCFGPath", path));
                     try
                     {
                         var document = CfgTextCodec.Read(ReadBlock("endfile"), catalogs[file.Catalog]);
                         _ = document.GetRecordTree();
                         if (file.BaselineSha256 is { } baseline && (baseline.Length != 64 || !baseline.All(Uri.IsHexDigit)))
-                            throw new InvalidDataException("Invalid change-tracking fingerprint.");
+                            throw new InvalidDataException(Translate("Ui.InvalidChangeTrackingFingerprint"));
                         entries.Add(new(path, document)
                         {
                             IsModified = file.BaselineSha256 is { } hash
@@ -110,14 +110,14 @@ internal static class BatchCfg
                         throw new InvalidDataException($"{path}: {error.Message}", error);
                     }
                 }
-                else throw new InvalidDataException("Expected a catalog or file block in batchCFG.");
+                else throw new InvalidDataException(Translate("Ui.ExpectedACatalogOrFileBlockIn"));
             }
             catch (Exception error) when (error is JsonException or KeyNotFoundException)
             {
-                throw new InvalidDataException("Invalid batchCFG header: " + error.Message, error);
+                throw new InvalidDataException(Translate("Ui.InvalidBatchCFGHeader") + error.Message, error);
             }
         }
-        if (entries.Count == 0) throw new InvalidDataException("The batchCFG does not contain any documents.");
+        if (entries.Count == 0) throw new InvalidDataException(Translate("Ui.TheBatchCFGDoesNotContainAnyDocuments"));
         return entries;
 
         string ReadBlock(string terminator)
@@ -129,14 +129,14 @@ internal static class BatchCfg
                 if (content.TrimEnd() == terminator) return block.ToString();
                 block.AppendLine(content);
             }
-            throw new InvalidDataException($"A batchCFG block is missing {terminator}.");
+            throw new InvalidDataException(Translate("Ui.ABatchCFGBlockIsMissing", terminator));
         }
     }
 
     public static async Task<int> ExtractAsync(IReadOnlyList<BatchDocumentEntry> entries, string destination, DocumentExportFormat format,
         Func<IReadOnlyList<string>, Task<bool>> confirmOverwrite, CancellationToken token)
     {
-        if (entries.Count == 0) throw new InvalidDataException("The batchCFG does not contain any documents.");
+        if (entries.Count == 0) throw new InvalidDataException(Translate("Ui.TheBatchCFGDoesNotContainAnyDocuments"));
         destination = ResolveDirectory(destination);
         string data = DocumentFiles.DataDirectory();
         data = Directory.Exists(data) ? ResolveDirectory(data) : Path.GetFullPath(data);
@@ -152,19 +152,19 @@ internal static class BatchCfg
             string target = Path.Combine(destination, Path.Combine(parts));
             string key = NameKey(target);
             if (!targets.Add(key) || directories.Contains(key))
-                throw new IOException($"More than one batch document uses the destination '{string.Join('/', parts)}'.");
+                throw new IOException(Translate("Ui.MoreThanOneBatchDocumentUsesThe", string.Join('/', parts)));
             if (string.Equals(target, data, StringComparison.OrdinalIgnoreCase)
                 || target.StartsWith(Path.TrimEndingDirectorySeparator(data) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("The output folder is reserved for Structure catalogs.");
+                throw new IOException(Translate("Ui.TheOutputFolderIsReservedForStructure"));
             for (string parent = Path.GetDirectoryName(target)!; parent != destination; parent = Path.GetDirectoryName(parent)!)
             {
                 if (targets.Contains(NameKey(parent)))
-                    throw new IOException($"A batch document would replace a folder needed by '{string.Join('/', parts)}'.");
+                    throw new IOException(Translate("Ui.ABatchDocumentWouldReplaceAFolder", string.Join('/', parts)));
                 directories.Add(NameKey(parent));
             }
             var attributes = ValidateDestination(target, destination, allowExistingTarget: true);
             if (attributes?.HasFlag(FileAttributes.Directory) == true)
-                throw new IOException($"A folder already uses this output name: {target}");
+                throw new IOException(Translate("Ui.AFolderAlreadyUsesThisOutputName", target));
             outputs.Add((entry, target, attributes.HasValue));
         }
 
@@ -222,7 +222,7 @@ internal static class BatchCfg
                             byte[] current;
                             using (var stream = File.OpenRead(target)) current = SHA256.HashData(stream);
                             if (!current.AsSpan().SequenceEqual(fingerprints[i]))
-                                throw new IOException($"A published file was changed during the export: {target}");
+                                throw new IOException(Translate("Ui.APublishedFileWasChangedDuringThe", target));
                         }
                         if (outputs[i].Replace) File.Move(BackupFile(i), target, overwrite: true);
                         else File.Delete(target);
@@ -236,12 +236,12 @@ internal static class BatchCfg
                 catch (Exception rollbackError) when (rollbackError is IOException or UnauthorizedAccessException)
                 {
                     preserveStaging = true;
-                    throw new IOException($"Export failed: {error.Message} Could not restore every output: {rollbackError.Message} Recovery files: {staging}", error);
+                    throw new IOException(Translate("Ui.ExportFailedCouldNotRestoreEveryOutput", error.Message, rollbackError.Message, staging), error);
                 }
                 if (published < outputs.Count && File.Exists(BackupFile(published)))
                 {
                     preserveStaging = true;
-                    throw new IOException($"Export failed: {error.Message} Recovery files: {staging}", error);
+                    throw new IOException(Translate("Ui.ExportFailedRecoveryFiles", error.Message, staging), error);
                 }
                 throw;
             }
@@ -268,7 +268,7 @@ internal static class BatchCfg
         {
             var attributes = ValidateDestination(target, destination, allowExistingTarget: replace);
             if (replace && (!attributes.HasValue || attributes.Value.HasFlag(FileAttributes.Directory)))
-                throw new IOException($"The file selected for replacement has changed: {target}");
+                throw new IOException(Translate("Ui.TheFileSelectedForReplacementHasChanged", target));
         }
 
         string BackupFile(int index) => StagedFile(index) + ".original";
@@ -286,7 +286,7 @@ internal static class BatchCfg
                     && "123456789¹²³".Contains(first[3]);
             if (part.Length == 0 || part is "." or ".." || part.EndsWith('.') || part.EndsWith(' ') || reserved
                 || part.Any(character => char.IsControl(character) || "\\:\"<>|?*".Contains(character)))
-                throw new InvalidDataException($"Unsafe batchCFG path: '{path}'. Use relative names separated by '/'.");
+                throw new InvalidDataException(Translate("Ui.UnsafeBatchCFGPathUseRelativeNamesSeparated", path));
         }
         return path;
     }
@@ -299,7 +299,7 @@ internal static class BatchCfg
     private static string ResolveDirectory(string path)
     {
         var directory = new DirectoryInfo(Path.GetFullPath(path));
-        if (!directory.Exists) throw new DirectoryNotFoundException($"Folder does not exist: {path}");
+        if (!directory.Exists) throw new DirectoryNotFoundException(Translate("Ui.FolderDoesNotExist", path));
         return Path.TrimEndingDirectorySeparator(Resolve(directory));
         static string Resolve(DirectoryInfo folder)
         {
@@ -316,7 +316,7 @@ internal static class BatchCfg
     {
         if (!Directory.Exists(root)
             || Path.GetDirectoryName(root) is not null && File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException($"The output folder has changed: {root}");
+            throw new IOException(Translate("Ui.TheOutputFolderHasChanged", root));
         FileAttributes? targetAttributes = null;
         for (string path = target; path != root; path = Path.GetDirectoryName(path)!)
         {
@@ -324,9 +324,9 @@ internal static class BatchCfg
             try { attributes = File.GetAttributes(path); }
             catch (FileNotFoundException) { continue; }
             catch (DirectoryNotFoundException) { continue; }
-            if (attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException($"Cannot export through a linked path: {path}");
+            if (attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException(Translate("Ui.CannotExportThroughALinkedPath", path));
             if (path == target ? !allowExistingTarget : !attributes.HasFlag(FileAttributes.Directory))
-                throw new IOException($"The destination already exists: {path}");
+                throw new IOException(Translate("Ui.TheDestinationAlreadyExists", path));
             if (path == target) targetAttributes = attributes;
         }
         return targetAttributes;

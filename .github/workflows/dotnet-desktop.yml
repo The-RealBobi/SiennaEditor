@@ -47,8 +47,16 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: The-RealBobi/CFGBINManager
-          ref: bdd50fda0fdf7ebc500784e95f324e976675b60d # 1.0.6
+          ref: da50abb366c6a632a748526312740a6536510cb2 # 1.0.6
           path: dependency/CFGBINManager
+          persist-credentials: false
+
+      - name: Checkout VictoryTool format readers
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: The-RealBobi/VictoryTool
+          ref: 834a3c00ddaa6823913b34aeb2341c8c5efb7d6c # 1.5.0
+          path: dependency/VictoryTool
           persist-credentials: false
 
       - name: Package Windows application

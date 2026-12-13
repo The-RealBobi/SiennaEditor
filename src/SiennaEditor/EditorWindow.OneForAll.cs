@@ -18,7 +18,7 @@ public sealed partial class EditorWindow
     {
         if (busy) return;
         try { ApplyFields(); }
-        catch (Exception error) { Status.Text = "Cannot open OneForAll: " + error.Message; return; }
+        catch (Exception error) { Status.Text = Translate("Ui.CannotOpenOneForAll") + error.Message; return; }
 
         var dialog = new Window
         {
@@ -26,21 +26,21 @@ public sealed partial class EditorWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily
         };
         AutomationProperties.SetAutomationId(dialog, "oneforall");
-        var pickerType = new FilePickerFileType("batchCFG files") { Patterns = ["*.batchcfg"] };
+        var pickerType = new FilePickerFileType(Translate("Ui.BatchCFGFiles")) { Patterns = ["*.batchcfg"] };
         var sourceList = new StackPanel { Spacing = 5 };
         using var closeIconStream = AssetLoader.Open(new Uri("avares://Sienna Editor/Assets/close.png"));
         using var closeIcon = new Bitmap(closeIconStream);
-        var addFiles = new Button { Content = "Add files" };
-        var addOpen = new Button { Content = "Add open tabs" };
-        var pack = new Button { Content = "Create batchCFG" };
-        var unpack = new Button { Content = "Extract files", IsEnabled = false };
-        var close = new Button { Content = "Close" };
+        var addFiles = new Button { Content = Translate("Ui.AddFiles") };
+        var addOpen = new Button { Content = Translate("Ui.AddOpenTabs") };
+        var pack = new Button { Content = Translate("Ui.CreateBatchCFG") };
+        var unpack = new Button { Content = Translate("Ui.ExtractFiles"), IsEnabled = false };
+        var close = new Button { Content = Translate("Ui.Close") };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var batchFile = new TextBox { IsReadOnly = true, PlaceholderText = "Select or drop a batchCFG" };
-        var browse = new Button { Content = "Browse" };
+        var batchFile = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.SelectOrDropABatchCFG") };
+        var browse = new Button { Content = Translate("Ui.BrowseButton") };
         DocumentExportFormat[] formats = [DocumentExportFormat.Cfg, DocumentExportFormat.Bin, DocumentExportFormat.Json, DocumentExportFormat.Xml, DocumentExportFormat.Yaml];
         var format = new ComboBox { ItemsSource = formats.Select(DocumentFiles.ExportLabel).ToArray(), SelectedIndex = 0 };
-        AutomationProperties.SetName(format, "Output format");
+        AutomationProperties.SetName(format, Translate("Ui.OutputFormat"));
         AutomationProperties.SetAutomationId(format, "oneforall-format");
         AutomationProperties.SetAutomationId(sourceList, "oneforall-sources");
         AutomationProperties.SetAutomationId(pack, "oneforall-pack");
@@ -57,13 +57,13 @@ public sealed partial class EditorWindow
         var unpacking = new Grid { Margin = new Thickness(14), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 12 };
         var input = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Children = { batchFile, browse } };
         Grid.SetColumn(browse, 1);
-        var modifiedOnly = new CheckBox { Content = "Export only modified files" };
+        var modifiedOnly = new CheckBox { Content = Translate("Ui.ExportOnlyModifiedFiles") };
         AutomationProperties.SetAutomationId(modifiedOnly, "oneforall-modified-only");
-        ToolTip.SetTip(modifiedOnly, "Skip files that match the batch's original contents.");
+        ToolTip.SetTip(modifiedOnly, Translate("Ui.SkipFilesThatMatchTheBatchS"));
         var unpackingFooter = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { modifiedOnly, format, unpack } };
         var guide = new TextBlock
         {
-            Text = "New batches only need a destination. For a batch from the old Batch Editor, first select the folder containing the original CFG files.",
+            Text = Translate("Ui.NewBatchesOnlyNeedADestinationFor"),
             TextWrapping = TextWrapping.Wrap
         };
         unpacking.Children.Add(new StackPanel { Spacing = 8, Children = { input, guide } });
@@ -72,8 +72,8 @@ public sealed partial class EditorWindow
         {
             ItemsSource = new[]
             {
-                new TabItem { Header = "CFGs to batchCFG", Content = packing },
-                new TabItem { Header = "batchCFG to CFGs", Content = unpacking }
+                new TabItem { Header = Translate("Ui.CFGsToBatchCFG"), Content = packing },
+                new TabItem { Header = Translate("Ui.BatchCFGToCFGs"), Content = unpacking }
             }
         };
         var root = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("*,Auto,Auto"), RowSpacing = 8, Children = { tabs } };
@@ -99,15 +99,15 @@ public sealed partial class EditorWindow
         {
             if (sourcesInOrder.Any(item => session is not null && ReferenceEquals(session, item.Session)
                 || path is not null && pathComparer.Equals(path, item.Path))) return;
-            string name = path is not null ? Path.GetFileName(path) : "Untitled.cfg";
+            string name = path is not null ? Path.GetFileName(path) : Translate("Ui.UntitledCfg");
             var include = new CheckBox { Content = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis }, IsChecked = true };
             AutomationProperties.SetName(include, name);
             if (path is not null) ToolTip.SetTip(include, path);
             var item = (name, path, session, include);
             sourcesInOrder.Add(item);
             var remove = new Button { Content = new Image { Source = closeIcon, Width = 14, Height = 14 } };
-            AutomationProperties.SetName(remove, "Remove " + name);
-            ToolTip.SetTip(remove, "Remove " + name);
+            AutomationProperties.SetName(remove, Translate("Ui.RemoveItemPrefix") + name);
+            ToolTip.SetTip(remove, Translate("Ui.RemoveItemPrefix") + name);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Children = { include, remove } };
             Grid.SetColumn(remove, 1);
             include.IsCheckedChanged += (_, _) => UpdateActions();
@@ -135,20 +135,16 @@ public sealed partial class EditorWindow
                 if (sourcesInOrder.Count > before) count++;
             }
             UpdateActions();
-            status.Text = unsupported == 0 ? $"{count:N0} documents added."
-                : $"{count:N0} documents added. Skipped {unsupported:N0} items; choose local BIN or CFG files.";
+            status.Text = unsupported == 0 ? Translate("Ui.DocumentsAdded", count)
+                : Translate("Ui.DocumentsAddedSkippedItemsChooseLocalBIN", count, unsupported);
         }
 
         void SetBatchFile(IReadOnlyList<IStorageItem> selection)
         {
-            SetBatchFilePath(selection is [IStorageFile file] ? file.TryGetLocalPath() : null);
-        }
-
-        void SetBatchFilePath(string? path)
-        {
-            if (path is null || !path.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase))
+            if (selection.Count != 1 || selection[0] is not IStorageFile file
+                || !file.Name.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase) || file.TryGetLocalPath() is not string path)
             {
-                status.Text = "Choose one local .batchcfg file.";
+                status.Text = Translate("Ui.ChooseOneLocalBatchcfgFile");
                 return;
             }
             batchFile.Text = Path.GetFullPath(path);
@@ -161,41 +157,36 @@ public sealed partial class EditorWindow
             if (cancellation is not null) return;
             using var source = new CancellationTokenSource();
             cancellation = source;
-            tabs.IsEnabled = false; close.Content = "Cancel"; status.Text = "";
+            tabs.IsEnabled = false; close.Content = Translate("Ui.Cancel"); status.Text = "";
             try { await operation(source.Token); }
-            catch (OperationCanceledException) { status.Text = "Cancelled."; }
+            catch (OperationCanceledException) { status.Text = Translate("Ui.OperationCancelled"); }
             catch (Exception error) { status.Text = $"{failure}: {error.Message}"; }
             finally
             {
-                cancellation = null; tabs.IsEnabled = true; close.Content = "Close";
+                cancellation = null; tabs.IsEnabled = true; close.Content = Translate("Ui.Close");
                 UpdateActions();
             }
         }
 
         addOpen.Click += (_, _) => { status.Text = ""; AddOpen(); };
-        addFiles.Click += async (_, _) => await RunOneForAll("Cannot add documents", async token =>
+        addFiles.Click += async (_, _) => await RunOneForAll(Translate("Ui.CannotAddDocuments"), async token =>
         {
             var files = await dialog.StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = "Add BIN or CFG files", AllowMultiple = true, FileTypeFilter = [DocumentFileType, FilePickerFileTypes.All]
+                Title = Translate("Ui.AddBINOrCFGFiles"), AllowMultiple = true, FileTypeFilter = [DocumentFileType, AllFiles]
             });
             token.ThrowIfCancellationRequested();
             if (files.Count > 0) AddFiles(files);
         });
-        browse.Click += async (_, _) => await RunOneForAll("Cannot open batchCFG", async token =>
+        browse.Click += async (_, _) => await RunOneForAll(Translate("Ui.CannotOpenBatchCFG"), async token =>
         {
             var files = await dialog.StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = "Select batchCFG", AllowMultiple = false, FileTypeFilter = [pickerType]
+                Title = Translate("Ui.SelectBatchCFG"), AllowMultiple = false, FileTypeFilter = [pickerType]
             });
             token.ThrowIfCancellationRequested();
             if (files.Count > 0) SetBatchFile(files);
         });
-        AllowPathDrop<IStorageFile>(batchFile, path => RunOneForAll("Cannot open batchCFG", _ =>
-        {
-            SetBatchFilePath(path);
-            return Task.CompletedTask;
-        }));
         DragDrop.SetAllowDrop(tabs, true);
         tabs.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
@@ -211,25 +202,25 @@ public sealed partial class EditorWindow
                 if (tabs.SelectedIndex == 1) SetBatchFile(files);
                 else AddFiles(files);
             }
-            catch (Exception error) { status.Text = "Cannot add dropped files: " + error.Message; }
+            catch (Exception error) { status.Text = Translate("Ui.CannotAddDroppedFiles") + error.Message; }
         });
-        pack.Click += async (_, _) => await RunOneForAll("Cannot export batchCFG", async token =>
+        pack.Click += async (_, _) => await RunOneForAll(Translate("Ui.CannotExportBatchCFG"), async token =>
         {
             var selected = sourcesInOrder.Where(item => item.Include.IsChecked == true).ToArray();
             if (selected.Length == 0) return;
             var file = await dialog.StorageProvider.SaveFilePickerAsync(new()
             {
-                Title = "Export batchCFG", SuggestedFileName = "documents.batchcfg", DefaultExtension = "batchcfg",
+                Title = Translate("Ui.ExportBatchCFG"), SuggestedFileName = "documents.batchcfg", DefaultExtension = "batchcfg",
                 FileTypeChoices = [pickerType], ShowOverwritePrompt = false
             });
             if (file is null) return;
-            string path = file.TryGetLocalPath() ?? throw new IOException("Choose a local file.");
-            if (!path.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase)) throw new IOException("Choose a filename ending in .batchcfg.");
+            string path = file.TryGetLocalPath() ?? throw new IOException(Translate("Ui.ChooseALocalFile"));
+            if (!path.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase)) throw new IOException(Translate("Ui.ChooseAFilenameEndingInBatchcfg"));
             bool replace = File.Exists(path);
-            if (replace && !await AskAsync(dialog, "Replace batchCFG?",
-                    $"'{Path.GetFileName(path)}' already exists. Replace it with the new batch?", "Replace", "Cancel"))
+            if (replace && !await AskAsync(dialog, Translate("Ui.ReplaceBatchCFG"),
+                    Translate("Ui.AlreadyExistsReplaceItWithTheNew", Path.GetFileName(path)), Translate("Ui.Replace"), Translate("Ui.Cancel")))
                 throw new OperationCanceledException();
-            status.Text = "Preparing documents…";
+            status.Text = Translate("Ui.PreparingDocuments");
             await Task.Run(() =>
             {
                 var entries = new List<BatchDocumentEntry>();
@@ -250,19 +241,19 @@ public sealed partial class EditorWindow
                 {
                     var attributes = File.GetAttributes(path);
                     if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
-                        throw new IOException("Choose a regular file to replace.");
+                        throw new IOException(Translate("Ui.ChooseARegularFileToReplace"));
                     AtomicWrite(path, bytes);
                 }
                 else DocumentFiles.WriteNew(path, bytes);
             }, token);
-            status.Text = $"Exported {selected.Length:N0} documents to {Path.GetFileName(path)}.";
+            status.Text = Translate("Ui.ExportedDocumentsTo", selected.Length, Path.GetFileName(path));
         });
-        unpack.Click += async (_, _) => await RunOneForAll("Cannot extract batchCFG", async token =>
+        unpack.Click += async (_, _) => await RunOneForAll(Translate("Ui.CannotExtractBatchCFG"), async token =>
         {
             if (string.IsNullOrEmpty(batchFile.Text) || format.SelectedIndex < 0) return;
             string path = batchFile.Text;
             DocumentExportFormat selected = formats[format.SelectedIndex];
-            status.Text = "Reading batchCFG…";
+            status.Text = Translate("Ui.ReadingBatchCFG");
             string text = await File.ReadAllTextAsync(path, token);
             using var reader = new StringReader(text);
             bool legacy = reader.ReadLine()?.TrimStart('\uFEFF').TrimEnd() == BatchCfg.LegacyHeader;
@@ -274,36 +265,36 @@ public sealed partial class EditorWindow
             {
                 if (entries.FirstOrDefault(entry => entry.IsModified is null) is { } unknown)
                     throw new InvalidDataException(legacy
-                        ? $"Changes cannot be verified for '{unknown.RelativePath}'. Turn off Export only modified files to extract this batch."
-                        : "This batch was created without change tracking. Turn off Export only modified files to extract it.");
+                        ? Translate("Ui.ChangesCannotBeVerifiedForTurnOff", unknown.RelativePath)
+                        : Translate("Ui.ThisBatchWasCreatedWithoutChangeTracking"));
                 int originalCount = entries.Count;
                 entries = entries.Where(entry => entry.IsModified == true).ToArray();
                 skipped = originalCount - entries.Count;
                 if (entries.Count == 0)
                 {
-                    status.Text = "No files were modified.";
+                    status.Text = Translate("Ui.NoFilesWereModified");
                     return;
                 }
             }
-            status.Text = "Choose where to save the extracted files.";
+            status.Text = Translate("Ui.ChooseWhereToSaveTheExtractedFiles");
             var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new()
             {
-                Title = "Choose where to save the extracted files", AllowMultiple = false,
+                Title = Translate("Ui.SelectExtractedFilesDestination"), AllowMultiple = false,
                 SuggestedStartLocation = await BatchFolder()
             });
-            if (folders.Count == 0) { status.Text = "Cancelled."; return; }
+            if (folders.Count == 0) { status.Text = Translate("Ui.OperationCancelled"); return; }
             token.ThrowIfCancellationRequested();
-            string destination = folders[0].TryGetLocalPath() ?? throw new IOException("Choose a local folder.");
-            status.Text = "Preparing output files…";
+            string destination = folders[0].TryGetLocalPath() ?? throw new IOException(Translate("Ui.ChooseALocalFolder"));
+            status.Text = Translate("Ui.PreparingOutputFiles");
             int saved = await Task.Run(() => BatchCfg.ExtractAsync(entries, destination, selected, files =>
                 Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     string names = string.Join("\n", files.Take(4));
-                    if (files.Count > 4) names += $"\n…and {files.Count - 4} more";
-                    return AskAsync(dialog, "Replace existing files?",
-                        $"Files already exist in the destination. Replace these files?\n\n{names}", "Replace", "Cancel");
+                    if (files.Count > 4) names += Translate("Ui.AndMore", files.Count - 4);
+                    return AskAsync(dialog, Translate("Ui.ReplaceExistingFiles"),
+                        Translate("Ui.FilesAlreadyExistInTheDestinationReplace", names), Translate("Ui.Replace"), Translate("Ui.Cancel"));
                 }), token), token);
-            status.Text = skipped == 0 ? $"Exported {saved:N0} documents." : $"Exported {saved:N0} documents. Skipped {skipped:N0} unchanged.";
+            status.Text = skipped == 0 ? Translate("Ui.ExportedDocuments", saved) : Translate("Ui.ExportedDocumentsSkippedUnchanged", saved, skipped);
 
             async Task<IStorageFolder?> BatchFolder()
             {
@@ -316,11 +307,11 @@ public sealed partial class EditorWindow
             async Task<string?> PickLegacyRoot(string alias, string hint)
             {
                 token.ThrowIfCancellationRequested();
-                status.Text = $"Choose the folder containing the original files for {alias}. This can be a different folder from the one used to create the batch.";
-                if (!string.IsNullOrWhiteSpace(hint)) status.Text += $" Original location: {hint}";
+                status.Text = Translate("Ui.ChooseTheFolderContainingTheOriginalFiles", alias);
+                if (!string.IsNullOrWhiteSpace(hint)) status.Text += Translate("Ui.OriginalLocation", hint);
                 var roots = await dialog.StorageProvider.OpenFolderPickerAsync(new()
                 {
-                    Title = $"Locate original files for {alias} (old batchCFG)", AllowMultiple = false,
+                    Title = Translate("Ui.LocateOriginalFilesForOldBatchCFG", alias), AllowMultiple = false,
                     SuggestedStartLocation = await BatchFolder()
                 });
                 token.ThrowIfCancellationRequested();

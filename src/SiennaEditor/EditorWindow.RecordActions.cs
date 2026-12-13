@@ -126,12 +126,12 @@ public sealed partial class EditorWindow
         if (string.IsNullOrEmpty(newName) || newName.Contains('\0') || IsLinkedEntryName(newName)
             || IsBlockEntry(newName) || IsClosingEntry(newName))
         {
-            Status.Text = "Enter a nonempty name that is available for an entry.";
+            Status.Text = Translate("Ui.EnterANonemptyNameThatIsAvailable");
             return;
         }
         branch.IsRenaming = false;
         Records.ContainerFromItem(branch)?.Focus();
-        await RunAsync("Rename entry", () => EditDocumentAsync(copy =>
+        await RunAsync(Translate("Ui.RenameEntry"), () => EditDocumentAsync(copy =>
         {
             var before = ParentPositions(copy);
             int ordinal = entry.Ordinal;
@@ -139,7 +139,7 @@ public sealed partial class EditorWindow
             copy.RemoveRow(ordinal);
             copy.InsertRow(ordinal, replacement);
             if (!ParentPositions(copy).SequenceEqual(before))
-                throw new InvalidOperationException("That name would change the entry hierarchy. Choose a name compatible with its current location.");
+                throw new InvalidOperationException(Translate("Ui.ThatNameWouldChangeTheEntryHierarchy"));
         }, entry.Ordinal));
     }
 

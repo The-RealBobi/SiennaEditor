@@ -27,14 +27,14 @@ internal static class ValueText
     {
         if (original.Kind == ValueKind.String)
         {
-            if (!isNull && text.Contains('\0')) throw new FormatException("Strings cannot contain a NUL character.");
+            if (!isNull && text.Contains('\0')) throw new FormatException(Translate("Ui.StringsCannotContainANULCharacter"));
             return original with { Text = isNull ? null : text };
         }
         text = text.Trim();
         switch (original.Kind)
         {
             case ValueKind.Boolean:
-                return CfgValue.Boolean(text switch { "true" or "1" => true, "false" or "0" => false, _ => throw new FormatException("Enter true or false.") });
+                return CfgValue.Boolean(text switch { "true" or "1" => true, "false" or "0" => false, _ => throw new FormatException(Translate("Ui.EnterTrueOrFalse")) });
             case ValueKind.Signed:
                 long signed;
                 if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
@@ -47,7 +47,7 @@ internal static class ValueText
                 if (width is 1 or 2 or 4)
                 {
                     long maximum = (1L << (width * 8 - 1)) - 1;
-                    if (signed < -maximum - 1 || signed > maximum) throw new OverflowException($"Value must fit a signed {width * 8}-bit field.");
+                    if (signed < -maximum - 1 || signed > maximum) throw new OverflowException(Translate("Ui.ValueMustFitASignedBitField", width * 8));
                 }
                 return CfgValue.Signed(signed);
             case ValueKind.Unsigned:
@@ -69,11 +69,11 @@ internal static class ValueText
             case ValueKind.Reference16:
             case ValueKind.Reference32:
                 var parts = text.Split(',');
-                if (parts.Length != 2) throw new FormatException("Enter a range as start, count.");
+                if (parts.Length != 2) throw new FormatException(Translate("Ui.EnterARangeAsStartCount"));
                 ulong start = Unsigned(parts[0].Trim()), count = Unsigned(parts[1].Trim());
                 return original.Kind == ValueKind.Reference16 ? CfgValue.Range16(checked((ushort)start), checked((ushort)count)) : CfgValue.Range32(checked((uint)start), checked((uint)count));
             default:
-                throw new InvalidOperationException("Edit the individual components of this value.");
+                throw new InvalidOperationException(Translate("Ui.EditTheIndividualComponentsOfThisValue"));
         }
     }
 
@@ -82,7 +82,7 @@ internal static class ValueText
 
     private static void CheckWidth(ulong bits, int width)
     {
-        if (width is 1 or 2 or 4 && bits >= 1UL << (width * 8)) throw new OverflowException($"Value must fit an unsigned {width * 8}-bit field.");
+        if (width is 1 or 2 or 4 && bits >= 1UL << (width * 8)) throw new OverflowException(Translate("Ui.ValueMustFitAnUnsignedBitField", width * 8));
     }
 
     public static CfgValue Replace(CfgValue root, IReadOnlyList<int> path, int depth, CfgValue replacement)

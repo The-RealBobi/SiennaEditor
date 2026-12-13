@@ -74,7 +74,7 @@ internal static class StructuredExport
         ValueKind.Vector or ValueKind.Array or ValueKind.Structure =>
             value.Items.Select(item => new ExportValue(item.Kind, Content(item))).ToArray(),
         ValueKind.Opaque => $"0x{value.Bits:X}",
-        _ => throw new InvalidDataException($"Unsupported export type: {value.Kind}.")
+        _ => throw new InvalidDataException(Translate("Ui.UnsupportedExportType", value.Kind))
     };
 
     private static object Float<T>(T number, ulong bits, int digits) where T : struct, System.Numerics.IFloatingPointIeee754<T>

@@ -13,7 +13,7 @@ internal sealed class StructureFile
 
 internal sealed record StructureChoice(StructureFile File, StructureCatalog Catalog)
 {
-    public override string ToString() => System.IO.Path.GetFileName(File.Path) + " - " + (Catalog.ProfileName ?? "Custom");
+    public override string ToString() => System.IO.Path.GetFileName(File.Path) + " - " + (Catalog.ProfileName ?? Translate("Ui.Custom"));
 }
 
 public sealed partial class EditorWindow
@@ -28,7 +28,7 @@ public sealed partial class EditorWindow
         Directory.CreateDirectory(dataDirectory);
         if (!Directory.EnumerateFiles(dataDirectory).Where(path => Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase)).Any())
         {
-            using var stream = typeof(EditorWindow).Assembly.GetManifestResourceStream("structure.cfg") ?? throw new IOException("The default Structure is missing.");
+            using var stream = typeof(EditorWindow).Assembly.GetManifestResourceStream("structure.cfg") ?? throw new IOException(Translate("Ui.TheDefaultStructureIsMissing"));
             using var reader = new StreamReader(stream, Encoding.UTF8, true);
             AtomicWrite(Path.Combine(dataDirectory, "structure.cfg"), Encoding.UTF8.GetBytes(reader.ReadToEnd()));
         }
@@ -40,7 +40,7 @@ public sealed partial class EditorWindow
             { errors.Add(Path.GetFileName(path) + ": " + error.Message); }
         }
         catalogLoadErrors = string.Join("; ", errors);
-        if (structureChoices.Count == 0) throw new InvalidDataException("No valid Structure catalog was found in data. " + catalogLoadErrors);
+        if (structureChoices.Count == 0) throw new InvalidDataException(Translate("Ui.NoValidStructureCatalogWasFoundIn") + catalogLoadErrors);
     }
 
     private StructureChoice RegisterStructure(string path)
@@ -76,10 +76,10 @@ public sealed partial class EditorWindow
     private static void SaveCatalogText(StructureFile file, string text)
     {
         if (File.ReadAllText(file.Path, Encoding.UTF8) != file.Text)
-            throw new IOException("This Structure was changed outside the editor. Reopen the application to reload it before editing it.");
+            throw new IOException(Translate("Ui.ThisStructureWasChangedOutsideTheEditor"));
         try { AtomicWrite(file.Path, Encoding.UTF8.GetBytes(text)); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { throw new IOException("Cannot save the Structure. Make the data directory writable and try again. " + error.Message, error); }
+        { throw new IOException(Translate("Ui.CannotSaveTheStructureMakeTheData") + error.Message, error); }
         file.Text = text;
     }
 
@@ -87,6 +87,6 @@ public sealed partial class EditorWindow
     {
         if (changing) return;
         try { ApplyLabels(); }
-        catch (Exception error) { Status.Text = "Field name not saved: " + error.Message; }
+        catch (Exception error) { Status.Text = Translate("Ui.FieldNameNotSaved") + error.Message; }
     }
 }

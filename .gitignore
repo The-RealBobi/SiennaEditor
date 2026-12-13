@@ -6,3 +6,5 @@ graphify-out/
 *.user
 
 /dependency/CFGBINManager
+
+/dependency/VictoryTool

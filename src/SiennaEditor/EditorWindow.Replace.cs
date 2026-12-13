@@ -86,7 +86,7 @@ public sealed partial class EditorWindow
             catch (Exception error) when (error is ArgumentException or RegexMatchTimeoutException)
             {
                 textHits.Clear();
-                FindMessage.Text = error is RegexMatchTimeoutException ? "That regular expression took too long." : error.Message;
+                FindMessage.Text = error is RegexMatchTimeoutException ? Translate("Ui.ThatRegularExpressionTookTooLong") : error.Message;
                 FindMessage.IsVisible = true;
             }
         }
@@ -107,8 +107,8 @@ public sealed partial class EditorWindow
         ReplaceCurrent.IsEnabled = hitIndex >= 0;
         FindCount.Text = textHits.Count switch
         {
-            0 => string.IsNullOrEmpty(FindText.Text) ? "" : "No matches",
-            _ when hitIndex < 0 => $"{textHits.Count:N0} matches",
+            0 => string.IsNullOrEmpty(FindText.Text) ? "" : Translate("Ui.NoMatches"),
+            _ when hitIndex < 0 => Translate("Ui.Matches", textHits.Count),
             _ => $"{hitIndex + 1:N0} / {textHits.Count:N0}"
         };
     }
@@ -154,13 +154,13 @@ public sealed partial class EditorWindow
 
     private async Task ReplaceHitsAsync(bool all)
     {
-        await RunAsync("Replace", async () =>
+        await RunAsync(Translate("Ui.Replace"), async () =>
         {
             ApplyFields();
             RefreshFindResults();
             if (textHits.Count == 0 || (!all && hitIndex < 0)) return;
             string replacement = ReplacementText.Text ?? "";
-            if (replacement.Contains('\0')) throw new ArgumentException("Replacement text cannot contain a NUL character.");
+            if (replacement.Contains('\0')) throw new ArgumentException(Translate("Ui.ReplacementTextCannotContainANULCharacter"));
             bool useRegex = UseRegex.IsChecked == true;
             IEnumerable<TextHit> selected = all ? textHits : [textHits[hitIndex]];
             bool preserveCase = PreserveCase.IsChecked == true;
@@ -172,7 +172,7 @@ public sealed partial class EditorWindow
                 .Where(item => item.Hit.Match.Value != item.Replacement).ToArray();
             if (hits.Length == 0)
             {
-                Status.Text = "No text fields would change.";
+                Status.Text = Translate("Ui.NoTextFieldsWouldChange");
                 return;
             }
             var changes = hits.GroupBy(item => (item.Hit.Ordinal, item.Hit.Field)).ToArray();
@@ -200,7 +200,9 @@ public sealed partial class EditorWindow
             }, ordinal);
             hitIndex = -1;
             RefreshFindResults();
-            Status.Text = $"Replaced {hits.Length:N0} {(hits.Length == 1 ? "match" : "matches")}.";
+            Status.Text = hits.Length == 1
+                ? Translate("Ui.ReplacedOneMatch")
+                : Translate("Ui.ReplacedMatches", hits.Length);
         });
     }
 

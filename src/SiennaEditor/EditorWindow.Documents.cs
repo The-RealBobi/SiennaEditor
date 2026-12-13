@@ -12,29 +12,56 @@ public sealed partial class EditorWindow
     private readonly ComboBox Profiles = new() { MinWidth = 260, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
     private Window? settingsWindow;
 
-    private async void SettingsClicked(object? sender, RoutedEventArgs args)
+    private async void SettingsClicked(object? sender, RoutedEventArgs args) => await ShowSettingsAsync();
+
+    private TabControl? settingsTabs;
+
+    private async Task ShowSettingsAsync(bool openDumps = false)
     {
-        if (settingsWindow is not null) { settingsWindow.Activate(); return; }
+        if (settingsWindow is not null)
+        {
+            if (openDumps && settingsTabs is not null) settingsTabs.SelectedIndex = 1;
+            settingsWindow.Activate();
+            return;
+        }
+        var language = new ComboBox { ItemsSource = UiText.Languages, SelectedItem = UiText.CurrentLanguage };
+        Avalonia.Automation.AutomationProperties.SetAutomationId(language, "interface-language");
+        BindText(language, Avalonia.Automation.AutomationProperties.NameProperty, "Ui.Language");
+        var languageLabel = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        BindText(languageLabel, TextBlock.TextProperty, "Ui.Language");
+        var languageRow = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12,
+            Children = { languageLabel, language }
+        };
         var dialog = new Window
         {
-            Title = "Settings", Width = 570, Height = 540, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize
+            Width = 570, Height = 540, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize,
+            RequestedThemeVariant = ActualThemeVariant
         };
         settingsWindow = dialog;
-        var tags = new CheckBox { Content = "Use field tags", IsChecked = active.UseTags };
+        BindText(dialog, TitleProperty, "Ui.Settings");
+        var tags = new CheckBox { IsChecked = active.UseTags };
+        BindText(tags, ContentControl.ContentProperty, "Ui.UseFieldTags");
         bool restoringTags = false;
         tags.IsCheckedChanged += async (_, _) =>
         {
             if (restoringTags) return;
-            await RunAsync("Field tags", () => { ApplyFields(); active.UseTags = tags.IsChecked == true; BuildFields(); return Task.CompletedTask; });
+            await RunAsync(Translate("Ui.FieldTags"), () => { ApplyFields(); active.UseTags = tags.IsChecked == true; BuildFields(); return Task.CompletedTask; });
             restoringTags = true; tags.IsChecked = active.UseTags; restoringTags = false;
         };
-        var load = new Button { Content = "Import Structure…" };
-        var reload = new Button { Content = "Reload Structures" };
-        ToolTip.SetTip(reload, "Read Structure catalogs from data and apply them to every open file. Unsaved document edits are preserved; Undo and Redo history is cleared.");
+        var load = new Button();
+        BindText(load, ContentControl.ContentProperty, "Ui.ImportStructureEllipsis");
+        var reload = new Button();
+        BindText(reload, ContentControl.ContentProperty, "Ui.ReloadStructures");
+        BindText(reload, ToolTip.TipProperty, "Ui.ReadStructureCatalogsFromDataAndApply");
         var settingsStatus = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.7, FontSize = 12, MaxHeight = 80 };
         var statusBinding = settingsStatus.Bind(TextBlock.TextProperty, Status.GetObservable(TextBlock.TextProperty));
-        var close = new Button { Content = "Close", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        var close = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        BindText(close, ContentControl.ContentProperty, "Ui.Close");
+        var tagsLabel = new TextBlock { FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 16 };
+        BindText(tagsLabel, TextBlock.TextProperty, "Ui.TagsAndFieldNames");
         Avalonia.Automation.AutomationProperties.SetAutomationId(reload, "reload-structures");
         Avalonia.Automation.AutomationProperties.SetAutomationId(Profiles, "structure-profiles");
         Avalonia.Automation.AutomationProperties.SetAutomationId(dialog, "settings");
@@ -44,22 +71,58 @@ public sealed partial class EditorWindow
         {
             Margin = new Avalonia.Thickness(22), Spacing = 14, Children =
             {
-                new TextBlock { Text = "Tags and field names", FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 16 },
-                tags, Profiles,
+                languageRow, tagsLabel, tags, Profiles,
                 new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { load, reload } },
                 settingsStatus, close
             }
         };
         reload.Click += async (_, _) =>
         {
-            await RunAsync("Reload Structures", ReloadStructuresAsync, [Workspace, content]);
+            await RunAsync(Translate("Ui.ReloadStructures"), ReloadStructuresAsync, [Workspace, content]);
         };
-        dialog.Content = content;
+        var general = new TabItem { Content = content };
+        var dumps = new TabItem { Content = BuildDumpsTab(dialog) };
+        BindText(general, TabItem.HeaderProperty, "Ui.General");
+        BindText(dumps, TabItem.HeaderProperty, "Ui.Dumps");
+        settingsTabs = new TabControl
+        {
+            Items =
+            {
+                general, dumps,
+                new TabItem { Header = "TextPreview", Content = BuildTextPreviewTab() }
+            },
+            SelectedIndex = openDumps ? 1 : 0
+        };
+        dialog.Content = settingsTabs;
+        language.SelectionChanged += (_, _) =>
+        {
+            if (language.SelectedItem is not UiText.Language selected || selected == UiText.CurrentLanguage) return;
+            try
+            {
+                UiText.Change(selected);
+                foreach (var session in sessions)
+                {
+                    if (session.SourcePath.Length != 0 || ReferenceEquals(session, active)) continue;
+                    session.Title = (session.Dirty ? "* " : "") + session.UnsavedName;
+                }
+                UpdateTitle();
+                foreach (var branch in branches) branch.UpdateLanguage();
+                foreach (var field in editors) field.UpdateLanguage();
+                Status.Text = "";
+                if (FindPanel.IsVisible) RefreshFindResults();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.WriteLine(error);
+                Status.Text = Translate("Ui.CouldNotSaveTheLanguagePreference");
+                language.SelectedItem = UiText.CurrentLanguage;
+            }
+        };
         dialog.Closed += (_, _) =>
         {
             statusBinding.Dispose();
             if (Profiles.Parent is Panel panel) panel.Children.Remove(Profiles);
-            dialog.Content = null; settingsWindow = null;
+            dialog.Content = null; settingsWindow = null; settingsTabs = null;
         };
         await dialog.ShowDialog(this);
     }
@@ -93,13 +156,13 @@ public sealed partial class EditorWindow
         if (changing || Tabs.SelectedItem is not EditorSession selected || ReferenceEquals(active, selected)) return;
         try
         {
-            if (busy) throw new InvalidOperationException("Wait for the current operation before switching files.");
+            if (busy) throw new InvalidOperationException(Translate("Ui.WaitForTheCurrentOperationBeforeSwitching"));
             ActivateSession(selected);
         }
         catch (Exception error)
         {
             changing = true; Tabs.SelectedItem = sessions.Contains(active) ? active : null; changing = false;
-            Status.Text = "Cannot switch file: " + error.Message;
+            Status.Text = Translate("Ui.CannotSwitchFile") + error.Message;
         }
     }
 
@@ -110,10 +173,10 @@ public sealed partial class EditorWindow
         if (selected)
         {
             try { ApplyFields(); }
-            catch (Exception error) { Status.Text = "Cannot close file: " + error.Message; return; }
+            catch (Exception error) { Status.Text = Translate("Ui.CannotCloseFile") + error.Message; return; }
         }
         string name = session.SourcePath.Length == 0 ? session.UnsavedName : Path.GetFileName(session.SourcePath);
-        if ((selected ? HasChanges : session.Dirty) && !await AskAsync("Unsaved changes", $"Discard changes and close {name}?", "Discard and close")) return;
+        if ((selected ? HasChanges : session.Dirty) && !await AskAsync(Translate("Ui.UnsavedChanges"), Translate("Ui.DiscardChangesAndClose", name), Translate("Ui.DiscardAndClose"))) return;
         int index = sessions.IndexOf(session);
         changing = true; sessions.Remove(session); changing = false;
         if (selected)
@@ -152,7 +215,7 @@ public sealed partial class EditorWindow
 
     private async Task WriteDocumentAsync(string path, bool cfg, bool markSaved)
     {
-        if (document is null) throw new InvalidOperationException("Open a file before saving.");
+        if (document is null) throw new InvalidOperationException(Translate("Ui.OpenAFileBeforeSaving"));
         ApplyFields(); int ordinal = current?.Ordinal ?? -1;
         CheckDestination(path, cfg);
         byte[] bytes = await Task.Run(() => cfg ? Encoding.UTF8.GetBytes(ExportProvenance.MarkCfg(CfgTextCodec.WriteReadable(document))) : BinCodec.Write(document));
@@ -173,25 +236,25 @@ public sealed partial class EditorWindow
     {
         string extension = Path.GetExtension(path);
         if (cfg ? !extension.Equals(".cfg", StringComparison.OrdinalIgnoreCase) : !DocumentFiles.IsBinaryFile(path))
-            throw new IOException(cfg ? "Choose a filename ending in .cfg for CFG export." : "Choose a filename ending in .bin for binary output.");
+            throw new IOException(cfg ? Translate("Ui.ChooseAFilenameEndingInCfgFor") : Translate("Ui.ChooseAFilenameEndingInBinFor"));
         string fullPath = Path.GetFullPath(path);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (structureFiles.Any(file => string.Equals(file.Path, fullPath, comparison))
             || cfg && string.Equals(Path.GetDirectoryName(fullPath), Path.GetFullPath(dataDirectory), comparison))
-            throw new IOException("That destination is reserved for Structure catalogs. Choose a document destination outside data.");
+            throw new IOException(Translate("Ui.ThatDestinationIsReservedForStructureCatalogs"));
         if (sessions.Any(session => !ReferenceEquals(session, active) && string.Equals(session.SourcePath, fullPath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
-            throw new IOException("That destination is open in a tab. Choose a different name for the export.");
+            throw new IOException(Translate("Ui.ThatDestinationIsOpenInATab"));
     }
 
     private async Task<bool> SaveCurrentAsync()
     {
-        if (document is null) { Status.Text = "Open a file before saving."; return false; }
+        if (document is null) { Status.Text = Translate("Ui.OpenAFileBeforeSaving"); return false; }
         if (sourcePath.Length == 0) { await SaveAsAsync(); return !HasChanges; }
         await WriteDocumentAsync(sourcePath, Path.GetExtension(sourcePath).Equals(".cfg", StringComparison.OrdinalIgnoreCase), true);
         return true;
     }
-    private async void SaveClicked(object? sender, RoutedEventArgs args) => await RunAsync("Save", async () => { await SaveCurrentAsync(); });
-    private async void SaveAllClicked(object? sender, RoutedEventArgs args) => await RunAsync("Save all", SaveAllAsync);
+    private async void SaveClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.Save"), async () => { await SaveCurrentAsync(); });
+    private async void SaveAllClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.SaveAll77"), SaveAllAsync);
 
     private async Task SaveAllAsync()
     {
@@ -209,7 +272,7 @@ public sealed partial class EditorWindow
 
     private async void NewClicked(object? sender, RoutedEventArgs args) => await NewDocumentAsync();
 
-    private Task NewDocumentAsync() => RunAsync("New", () =>
+    private Task NewDocumentAsync() => RunAsync(Translate("Ui.New"), () =>
     {
         ApplyFields();
         var session = new EditorSession(catalogRoot, catalog, catalogName)

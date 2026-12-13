@@ -11,7 +11,7 @@ internal static partial class LegacyBatch
     {
         public void Validate()
         {
-            if (ValueWidth is not (4 or 8)) throw new BatchCfgException("value_width must be 4 or 8.");
+            if (ValueWidth is not (4 or 8)) throw new BatchCfgException(Translate("Ui.ValueWidthMustBeOr"));
         }
     }
     private sealed record CfgEntry(string? Name, uint? RawCrc, IReadOnlyList<CfgValue> Values);
@@ -19,7 +19,7 @@ internal static partial class LegacyBatch
     private sealed record BatchFile(string RootAlias, string RelativePath, string SourceSha256, CfgMetadata Metadata, IReadOnlyList<CfgEntry> Entries);
     private sealed record BatchDocument(IReadOnlyList<BatchRoot> Roots, IReadOnlyList<BatchFile> Files);
     private sealed class BatchCfgException(string message, int? line = null, int? column = null)
-        : FormatException(line is null ? message : $"Line {line}, column {column}: {message}");
+        : FormatException(line is null ? message : Translate("Ui.LineColumn", line, column, message));
 
     internal static async Task<IReadOnlyList<BatchDocumentEntry>> ReadAsync(string text, StructureCatalog catalog,
         Func<string, string, Task<string?>> chooseRoot, CancellationToken token)
@@ -28,14 +28,14 @@ internal static partial class LegacyBatch
         var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in batch.Roots)
             if (BatchCfg.NormalizeRelativePath(root.Alias).Contains('/') || !aliases.Add(root.Alias))
-                throw new InvalidDataException($"Invalid or repeated root alias: {root.Alias}.");
+                throw new InvalidDataException(Translate("Ui.InvalidOrRepeatedRootAlias", root.Alias));
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in batch.Files)
         {
             if (!sources.Add(file.RootAlias + "/" + BatchCfg.NormalizeRelativePath(file.RelativePath)))
-                throw new InvalidDataException($"Repeated source: {file.RelativePath}.");
+                throw new InvalidDataException(Translate("Ui.RepeatedSource", file.RelativePath));
             if (file.SourceSha256.Length != 64 || !file.SourceSha256.All(Uri.IsHexDigit))
-                throw new InvalidDataException($"Invalid source hash: {file.RelativePath}.");
+                throw new InvalidDataException(Translate("Ui.InvalidSourceHash", file.RelativePath));
         }
         var roots = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var root in batch.Roots.Where(root => batch.Files.Any(file => file.RootAlias == root.Alias)))
@@ -58,11 +58,11 @@ internal static partial class LegacyBatch
                 {
                     source = Path.Combine(source, part);
                     if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("Linked source paths are not supported.");
+                        throw new IOException(Translate("Ui.LinkedSourcePathsAreNotSupported"));
                 }
                 byte[] originalBytes = File.ReadAllBytes(source);
                 if (!Convert.ToHexString(SHA256.HashData(originalBytes)).Equals(file.SourceSha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("The original file changed after export (SHA-256 mismatch).");
+                    throw new InvalidDataException(Translate("Ui.TheOriginalFileChangedAfterExportSHA"));
 
                 var metadata = file.Metadata;
                 int encoding = (int)metadata.Encoding;
@@ -98,11 +98,11 @@ internal static partial class LegacyBatch
     private static CfgDocument? ValidateOriginal(byte[] bytes, StructureCatalog catalog, int width, int encoding)
     {
         if (bytes.Length < 48 || !bytes.AsSpan(bytes.Length - 16, 4).SequenceEqual("\x01t2b"u8))
-            throw new InvalidDataException("The original is not a T2B file.");
+            throw new InvalidDataException(Translate("Ui.TheOriginalIsNotAT2BFile"));
         if (System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(bytes.Length - 10)) != encoding)
-            throw new InvalidDataException("The T2B encoding disagrees with the original file.");
+            throw new InvalidDataException(Translate("Ui.TheT2BEncodingDisagreesWithTheOriginal"));
         if (TryRead(width) is { } original) return original;
-        if (TryRead(width == 4 ? 8 : 4) is not null) throw new InvalidDataException("The T2B value width disagrees with the original file.");
+        if (TryRead(width == 4 ? 8 : 4) is not null) throw new InvalidDataException(Translate("Ui.TheT2BValueWidthDisagreesWithThe"));
         return null;
 
         // The old importer used the SHA-verified source only as provenance; some of its native

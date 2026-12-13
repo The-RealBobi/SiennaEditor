@@ -17,7 +17,7 @@ internal sealed class FieldEdit : INotifyPropertyChanged
         set { if (searchQuery == value) return; searchQuery = value; Notify(nameof(IsSearchMatch), nameof(ValueDescription)); }
     }
     public bool IsSearchMatch => SearchQuery.Length > 0 && Text.Contains(SearchQuery, StringComparison.Ordinal);
-    public string ValueDescription => (IsSearchMatch ? "Matching value: " : "Value: ") + Label;
+    public string ValueDescription => (IsSearchMatch ? Translate("Ui.MatchingValue") : Translate("Ui.ValuePrefix")) + Label;
     public int RootIndex { get; }
     public IReadOnlyList<int> Path { get; }
     public CfgValue Original { get; }
@@ -90,5 +90,6 @@ internal sealed class FieldEdit : INotifyPropertyChanged
     }
     private static string DisplayKind(ValueKind kind) => kind switch
     { ValueKind.Signed => "Int", ValueKind.Float32 => "Float", ValueKind.Float64 => "Double", ValueKind.Opaque => "Raw", _ => kind.ToString() };
+    public void UpdateLanguage() => Notify(nameof(ValueDescription));
     private void Notify(params string[] names) { foreach (string name in names) PropertyChanged?.Invoke(this, new(name)); }
 }

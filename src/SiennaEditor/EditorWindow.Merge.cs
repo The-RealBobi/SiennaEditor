@@ -20,8 +20,8 @@ internal sealed class MergeDecision(MergeConflict conflict, Action changed) : IN
     public event PropertyChangedEventHandler? PropertyChanged;
     public MergeConflict Conflict { get; } = conflict;
     public override string ToString() => Conflict.Location + "." + Conflict.Field;
-    private string? choice;
-    public string? Choice
+    private MergeSide? choice;
+    public MergeSide? Choice
     {
         get => choice;
         set { if (choice == value) return; choice = value; PropertyChanged?.Invoke(this, new(nameof(Choice))); changed(); }
@@ -60,38 +60,36 @@ public sealed partial class EditorWindow
     {
         if (busy) return;
         try { ApplyFields(); }
-        catch (Exception error) { Status.Text = "Cannot merge: " + error.Message; return; }
+        catch (Exception error) { Status.Text = Translate("Ui.CannotMerge") + error.Message; return; }
         var chosenRoot = catalogRoot; var chosenCatalog = catalog; string chosenName = catalogName;
         var dialog = new Window
         {
             Title = "ConflictMerge", Width = 1320, Height = 820, MinWidth = 1100, MinHeight = 620,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily
         };
-        var currentPath = new TextBox { IsReadOnly = true, PlaceholderText = "File 1" };
-        var incomingPath = new TextBox { IsReadOnly = true, PlaceholderText = "File 2" };
-        AutomationProperties.SetAutomationId(currentPath, "merge-file-1");
-        AutomationProperties.SetAutomationId(incomingPath, "merge-file-2");
-        var pickCurrent = new Button { Content = "Browse…" }; var pickIncoming = new Button { Content = "Browse…" };
+        var currentPath = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.File1") };
+        var incomingPath = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.File2") };
+        var pickCurrent = new Button { Content = Translate("Ui.Browse") }; var pickIncoming = new Button { Content = Translate("Ui.Browse") };
         Grid FileRow(string label, TextBox text, Button browse)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 8 };
             row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(text, 1); row.Children.Add(text); Grid.SetColumn(browse, 2); row.Children.Add(browse); return row;
         }
-        var inputRows = new StackPanel { Spacing = 10, Children = { FileRow("File 1", currentPath, pickCurrent), FileRow("File 2", incomingPath, pickIncoming) } };
+        var inputRows = new StackPanel { Spacing = 10, Children = { FileRow(Translate("Ui.File1"), currentPath, pickCurrent), FileRow(Translate("Ui.File2"), incomingPath, pickIncoming) } };
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var analyze = new Button { Content = "Analyze", IsEnabled = false };
-        var create = new Button { Content = "Create merged file", IsEnabled = false };
-        var close = new Button { Content = "Close" };
-        var useCurrent = new Button { Content = "Use File 1 for all", IsEnabled = false };
-        var useIncoming = new Button { Content = "Use File 2 for all", IsEnabled = false };
-        var removeSelected = new Button { Content = "Remove selected", IsEnabled = false };
+        var analyze = new Button { Content = Translate("Ui.Analyze"), IsEnabled = false };
+        var create = new Button { Content = Translate("Ui.CreateMergedFile"), IsEnabled = false };
+        var close = new Button { Content = Translate("Ui.Close") };
+        var useCurrent = new Button { Content = Translate("Ui.UseFile1ForAll"), IsEnabled = false };
+        var useIncoming = new Button { Content = Translate("Ui.UseFile2ForAll"), IsEnabled = false };
+        var removeSelected = new Button { Content = Translate("Ui.RemoveSelected"), IsEnabled = false };
         AutomationProperties.SetAutomationId(removeSelected, "merge-remove-selected");
-        var search = new TextBox { PlaceholderText = "Search", MinWidth = 240 };
-        ToolTip.SetTip(search, "Literal search. Case-sensitive; spaces are significant.");
+        var search = new TextBox { PlaceholderText = Translate("Ui.Search"), MinWidth = 240 };
+        ToolTip.SetTip(search, Translate("Ui.LiteralSearchCaseSensitiveSpacesAreSignificant"));
         AutomationProperties.SetAutomationId(search, "merge-search");
-        AutomationProperties.SetName(search, "Search merge entries and values");
-        var unresolvedOnly = new CheckBox { Content = "Unresolved conflicts only", VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(search, Translate("Ui.SearchMergeEntriesAndValues"));
+        var unresolvedOnly = new CheckBox { Content = Translate("Ui.UnresolvedConflictsOnly"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(unresolvedOnly, "merge-unresolved-only");
         var conflictBrush = new SolidColorBrush(Color.Parse("#E7C55B"));
         var additionBrush = new SolidColorBrush(Color.Parse("#75C998"));
@@ -120,7 +118,7 @@ public sealed partial class EditorWindow
             if (settingAll || plan is null) return;
             var activeDecisions = ActiveDecisions().ToArray();
             int resolved = activeDecisions.Count(item => item.Choice is not null);
-            summary.Text = $"{plan.MatchedRows:N0} matched · {plan.AddedRows:N0} File 2 only · {plan.CurrentOnlyRows:N0} File 1 only rows. {resolved:N0} / {activeDecisions.Length:N0} conflicts resolved. {excludedEntries.Count:N0} entries removed from result.";
+            summary.Text = Translate("Ui.MatchedFileOnlyFileOnlyRowsConflicts", plan.MatchedRows, plan.AddedRows, plan.CurrentOnlyRows, resolved, activeDecisions.Length, excludedEntries.Count);
             create.IsEnabled = !working && resolved == activeDecisions.Length;
             removeSelected.IsEnabled = !working && changeTree.SelectedItems?.Count > 0;
             if (unresolvedOnly.IsChecked == true) RefreshTree(null);
@@ -147,7 +145,7 @@ public sealed partial class EditorWindow
         {
             var value = side == MergeSide.Current ? item.Field.File1 : item.Field.File2;
             var target = side == MergeSide.Current ? item.Decision?.Conflict.CurrentTarget : item.Decision?.Conflict.IncomingTarget;
-            return value is null ? "Missing" : MergeValueText(value) + (target is null ? "" : Environment.NewLine + "Target: " + MergeValueText(target));
+            return value is null ? Translate("Ui.Missing") : MergeValueText(value) + (target is null ? "" : Environment.NewLine + Translate("Ui.Target") + MergeValueText(target));
         }
         bool MatchesText(string value) => value.Contains(search.Text ?? "", StringComparison.Ordinal);
         bool MatchesEntry(MergeTreeRow row) => MatchesText(row.Entry.Name) || MatchesText(row.Entry.Label);
@@ -206,7 +204,7 @@ public sealed partial class EditorWindow
             else
             {
                 conflictList.ItemsSource = null;
-                detailsTitle.Text = visible.Count == 0 ? "No entries match the filters." : "";
+                detailsTitle.Text = visible.Count == 0 ? Translate("Ui.NoEntriesMatchTheFilters") : "";
             }
             removeSelected.IsEnabled = !working && plan is not null && changeTree.SelectedItems?.Count > 0;
         }
@@ -247,7 +245,7 @@ public sealed partial class EditorWindow
             foreach (var row in treeRows)
                 fieldsByRow.Add(row, row.Entry.Fields.Select(field => (Field: field, row.Entry.State))
                     .Concat(children[row].Where(child => child.Entry.IsClosing).SelectMany(child => child.Entry.Fields
-                        .Select(field => (Field: field with { Name = "End / " + field.Name }, child.Entry.State))))
+                        .Select(field => (Field: field with { Name = Translate("Ui.End") + field.Name }, child.Entry.State))))
                     .Select(item => new MergeFieldRow(item.Field, item.State, item.Field.ConflictId is int id ? decisionsById[id] : null)).ToArray());
             foreach (var row in treeRows.AsEnumerable().Reverse())
                 if (row.Parent is { } parent)
@@ -261,7 +259,7 @@ public sealed partial class EditorWindow
             RefreshTree(selected);
             if (IsFiltering()) FiltersChanged();
             if (changeTree.SelectedItem is MergeTreeRow current) changeTree.ScrollIntoView(current);
-            else if (selected is null && !IsFiltering()) detailsTitle.Text = "The files have no changes.";
+            else if (selected is null && !IsFiltering()) detailsTitle.Text = Translate("Ui.TheFilesHaveNoChanges");
         }
         async Task RemoveSelectedAsync()
         {
@@ -272,18 +270,18 @@ public sealed partial class EditorWindow
             var pending = new Stack<MergeEntry>(selection.Select(row => row.Entry));
             while (pending.TryPop(out var entry))
                 if (removed.Add(entry)) foreach (var child in entry.Children) pending.Push(child);
-            if (!await AskAsync(dialog, "Remove from result", $"Remove {removed.Count:N0} entries from the merged result, including contained children?", "Remove")) return;
+            if (!await AskAsync(dialog, Translate("Ui.RemoveFromResult"), Translate("Ui.RemoveEntriesFromTheMergedResultIncluding", removed.Count), Translate("Ui.Remove"))) return;
             excludedEntries.UnionWith(removed);
             foreach (var field in removed.SelectMany(entry => entry.Fields))
                 if (field.ConflictId is int id) excludedConflicts.Add(id);
             changeTree.SelectedItems?.Clear();
             RefreshTree(null);
             if (changeTree.ItemsSource?.Cast<MergeTreeRow>().FirstOrDefault() is { } first) changeTree.SelectedItem = first;
-            else { conflictList.ItemsSource = null; detailsTitle.Text = "No changed entries remain."; }
+            else { conflictList.ItemsSource = null; detailsTitle.Text = Translate("Ui.NoChangedEntriesRemain"); }
             UpdateDecisions();
         }
         removeSelected.Click += async (_, _) => await RemoveSelectedAsync();
-        var removeMenu = new MenuItem { Header = "Remove selected" };
+        var removeMenu = new MenuItem { Header = Translate("Ui.RemoveSelected") };
         removeMenu.Click += async (_, _) => await RemoveSelectedAsync();
         changeTree.ContextMenu = new ContextMenu { ItemsSource = new[] { removeMenu } };
         changeTree.PointerPressed += (_, e) =>
@@ -317,13 +315,13 @@ public sealed partial class EditorWindow
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*"), Margin = new Thickness(row.Depth * 14, 0, 0, 0) };
             var toggle = new Button { Width = 22, Height = 26, Padding = new Thickness(0), Background = Brushes.Transparent, IsVisible = row.HasChildren };
             toggle.Bind(ContentControl.ContentProperty, new Binding(nameof(MergeTreeRow.Toggle)) { Source = row });
-            AutomationProperties.SetName(toggle, "Expand or collapse " + row.Entry.Label);
+            AutomationProperties.SetName(toggle, Translate("Ui.ExpandOrCollapse") + row.Entry.Label);
             toggle.Click += (_, e) => { e.Handled = true; row.IsExpanded = !row.IsExpanded; RefreshTree(row); };
             grid.Children.Add(toggle);
             var label = new TextBlock { Text = row.Entry.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = row.HasConflicts ? conflictBrush : row.HasAdditions ? additionBrush : Foreground,
                 TextDecorations = row.HasConflicts ? TextDecorations.Underline : null };
-            string state = row.HasConflicts ? "Conflicts" : row.Entry.State == MergeEntryState.File1Only ? "File 1 only" : row.Entry.State == MergeEntryState.File2Only ? "File 2 only" : "Changes in child entries";
+            string state = row.HasConflicts ? Translate("Ui.Conflicts") : row.Entry.State == MergeEntryState.File1Only ? Translate("Ui.File1Only") : row.Entry.State == MergeEntryState.File2Only ? Translate("Ui.File2Only") : Translate("Ui.ChangesInChildEntries");
             ToolTip.SetTip(label, row.Entry.Location + Environment.NewLine + state); AutomationProperties.SetName(label, row.Entry.Label + " - " + state);
             Grid.SetColumn(label, 1); grid.Children.Add(label); return grid;
         });
@@ -333,18 +331,10 @@ public sealed partial class EditorWindow
             try
             {
                 var files = await dialog.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                { Title = isCurrent ? "Select File 1" : "Select File 2", AllowMultiple = false, FileTypeFilter = [DocumentFileType, FilePickerFileTypes.All] });
+                { Title = isCurrent ? Translate("Ui.SelectFile1") : Translate("Ui.SelectFile2"), AllowMultiple = false, FileTypeFilter = [DocumentFileType, AllFiles] });
                 if (files.Count != 1) return;
-                await LoadInput(isCurrent, files[0].TryGetLocalPath() ?? throw new IOException("Choose a local file."));
-            }
-            catch (Exception error) { summary.Text = "Cannot select merge input: " + error.Message; }
-        }
-        async Task LoadInput(bool isCurrent, string path)
-        {
-            if (working) return;
-            try
-            {
-                SetWorking(true); ClearAnalysis(); compatible = false; summary.Text = "Loading file…";
+                string path = files[0].TryGetLocalPath() ?? throw new IOException(Translate("Ui.ChooseALocalFile"));
+                SetWorking(true); ClearAnalysis(); compatible = false; summary.Text = Translate("Ui.LoadingFile");
                 var loaded = await Task.Run(() => DocumentFiles.Read(path, chosenCatalog));
                 if (isCurrent) { currentFile = loaded; currentPath.Text = path; }
                 else { incomingFile = loaded; incomingPath.Text = path; }
@@ -357,16 +347,14 @@ public sealed partial class EditorWindow
                 }
                 else summary.Text = "";
             }
-            catch (Exception error) { analyze.IsEnabled = false; summary.Text = "Cannot load merge inputs: " + error.Message; }
+            catch (Exception error) { analyze.IsEnabled = false; summary.Text = Translate("Ui.CannotLoadMergeInputs") + error.Message; }
             finally { SetWorking(false); }
         }
-        AllowPathDrop<IStorageFile>(currentPath, path => LoadInput(true, path));
-        AllowPathDrop<IStorageFile>(incomingPath, path => LoadInput(false, path));
         pickCurrent.Click += async (_, _) => await Pick(true); pickIncoming.Click += async (_, _) => await Pick(false);
         analyze.Click += async (_, _) =>
         {
             if (working || currentFile is null || incomingFile is null) return;
-            SetWorking(true); ClearAnalysis(); summary.Text = "Analyzing entries and references…";
+            SetWorking(true); ClearAnalysis(); summary.Text = Translate("Ui.AnalyzingEntriesAndReferences");
             try
             {
                 plan = await Task.Run(() => CfgMergePlan.Analyze(currentFile, incomingFile, keys));
@@ -374,12 +362,12 @@ public sealed partial class EditorWindow
                 foreach (var decision in decisions) decisionsById.Add(decision.Conflict.Id, decision);
                 BuildTree(); UpdateDecisions();
             }
-            catch (Exception error) { summary.Text = "Cannot analyze these files: " + error.Message; }
+            catch (Exception error) { summary.Text = Translate("Ui.CannotAnalyzeTheseFiles") + error.Message; }
             finally { SetWorking(false); }
         };
-        void ChooseAll(string side)
+        void ChooseAll(MergeSide side)
         { settingAll = true; foreach (var decision in ActiveDecisions()) decision.Choice = side; settingAll = false; UpdateDecisions(); }
-        useCurrent.Click += (_, _) => ChooseAll("File 1"); useIncoming.Click += (_, _) => ChooseAll("File 2");
+        useCurrent.Click += (_, _) => ChooseAll(MergeSide.Current); useIncoming.Click += (_, _) => ChooseAll(MergeSide.Incoming);
         conflictList.ItemTemplate = new FuncDataTemplate<MergeFieldRow>((item, _) =>
         {
             if (item is null) return new TextBlock();
@@ -394,12 +382,14 @@ public sealed partial class EditorWindow
             Control resolution;
             if (item.Decision is { } decision)
             {
-                var choice = new ComboBox { ItemsSource = new[] { "File 1", "File 2" }, PlaceholderText = "Choose…", HorizontalAlignment = HorizontalAlignment.Stretch };
-                AutomationProperties.SetName(choice, "Keep value for " + decision.Conflict.Location + "." + item.Field.Name);
+                var choice = new ComboBox { ItemsSource = new[] { MergeSide.Current, MergeSide.Incoming }, PlaceholderText = Translate("Ui.Choose"), HorizontalAlignment = HorizontalAlignment.Stretch };
+                choice.ItemTemplate = new FuncDataTemplate<MergeSide>((side, _) =>
+                    new TextBlock { Text = Translate(side == MergeSide.Current ? "Ui.File1" : "Ui.File2") });
+                AutomationProperties.SetName(choice, Translate("Ui.KeepValueFor") + decision.Conflict.Location + "." + item.Field.Name);
                 choice.Bind(ComboBox.SelectedItemProperty, new Binding(nameof(MergeDecision.Choice)) { Source = decision, Mode = BindingMode.TwoWay }); resolution = choice;
             }
-            else resolution = new TextBlock { Text = item.Field.AutomaticValue is { } automatic ? excludedEntries.Count > 0 ? "Updated when merged" : "Automatic: " + MergeValueText(automatic)
-                : item.State == MergeEntryState.File1Only ? "Added from File 1" : item.State == MergeEntryState.File2Only ? "Added from File 2" : "Unchanged",
+            else resolution = new TextBlock { Text = item.Field.AutomaticValue is { } automatic ? excludedEntries.Count > 0 ? Translate("Ui.UpdatedWhenMerged") : Translate("Ui.Automatic") + MergeValueText(automatic)
+                : item.State == MergeEntryState.File1Only ? Translate("Ui.AddedFromFile1") : item.State == MergeEntryState.File2Only ? Translate("Ui.AddedFromFile2") : Translate("Ui.Unchanged"),
                 VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
                 Foreground = item.State is MergeEntryState.File1Only or MergeEntryState.File2Only ? additionBrush : Foreground };
             Grid.SetColumn(resolution, 3); row.Children.Add(resolution); return row;
@@ -407,26 +397,26 @@ public sealed partial class EditorWindow
         create.Click += async (_, _) =>
         {
             if (working || plan is null || ActiveDecisions().Any(item => item.Choice is null)) return;
-            var choices = ActiveDecisions().ToDictionary(item => item.Conflict.Id, item => item.Choice == "File 1" ? MergeSide.Current : MergeSide.Incoming);
-            SetWorking(true); summary.Text = "Rebuilding and validating the merged file…";
+            var choices = ActiveDecisions().ToDictionary(item => item.Conflict.Id, item => item.Choice!.Value);
+            SetWorking(true); summary.Text = Translate("Ui.RebuildingAndValidatingTheMergedFile");
             try
             {
                 var excluded = excludedEntries.ToArray();
                 var merged = await Task.Run(() => CfgTextCodec.Read(CfgTextCodec.Write(plan.Build(choices, excluded)), chosenCatalog));
                 _ = merged.GetRecordTree(); working = false; dialog.Close(merged);
             }
-            catch (Exception error) { summary.Text = "Cannot create the merged file: " + error.Message; }
+            catch (Exception error) { summary.Text = Translate("Ui.CannotCreateTheMergedFile") + error.Message; }
             finally { SetWorking(false); }
         };
         close.Click += (_, _) => dialog.Close();
-        dialog.Closing += (_, e) => { if (working) { e.Cancel = true; summary.Text = "Wait until the current operation finishes."; } };
+        dialog.Closing += (_, e) => { if (working) { e.Cancel = true; summary.Text = Translate("Ui.WaitUntilTheCurrentOperationFinishes"); } };
         var conflictHeader = new Grid { ColumnDefinitions = new ColumnDefinitions("1.5*,2*,2*,135"), ColumnSpacing = 10 };
-        string[] headers = ["Field", "File 1", "File 2", "Result"];
+        string[] headers = [Translate("Ui.Field"), Translate("Ui.File1"), Translate("Ui.File2"), Translate("Ui.Result")];
         for (int i = 0; i < headers.Length; i++) { var label = new TextBlock { Text = headers[i] }; Grid.SetColumn(label, i); conflictHeader.Children.Add(label); }
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { analyze, useCurrent, useIncoming, removeSelected } };
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10, Children = { create, close } };
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children =
-        { new TextBlock { Text = "Conflicts", Foreground = conflictBrush, TextDecorations = TextDecorations.Underline }, new TextBlock { Text = "Additions", Foreground = additionBrush } } };
+        { new TextBlock { Text = Translate("Ui.Conflicts"), Foreground = conflictBrush, TextDecorations = TextDecorations.Underline }, new TextBlock { Text = Translate("Ui.Additions"), Foreground = additionBrush } } };
         var treePane = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 };
         treePane.Children.Add(legend); Grid.SetRow(changeTree, 1); treePane.Children.Add(changeTree);
         var detailsPane = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), RowSpacing = 8 };
@@ -447,7 +437,7 @@ public sealed partial class EditorWindow
             var session = new EditorSession(chosenRoot, chosenCatalog, chosenName) { Document = result, Dirty = true };
             sessions.Add(session); ActivateSession(session);
         }
-        catch (Exception error) { Status.Text = "Cannot open the merged result: " + error.Message; }
+        catch (Exception error) { Status.Text = Translate("Ui.CannotOpenTheMergedResult") + error.Message; }
     }
 
     private static string MergeValueText(CfgValue value) => value.Kind == ValueKind.String ? value.Text is null ? "<null>" : "\"" + value.Text + "\""

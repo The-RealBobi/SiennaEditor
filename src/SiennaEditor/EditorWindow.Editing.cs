@@ -32,7 +32,7 @@ public sealed partial class EditorWindow
         }
         catch (OperationCanceledException) { }
     }
-    private void FieldChanged() { UpdateTitle(); UpdateControls(); }
+    private void FieldChanged() { UpdateTitle(); UpdateControls(); RefreshTextPreview(); }
     private void NullFieldClicked(object? sender, RoutedEventArgs args)
     {
         if (sender is MenuItem { DataContext: FieldEdit field } && field.IsString) field.IsNull = !field.IsNull;
@@ -48,7 +48,7 @@ public sealed partial class EditorWindow
         var item = source.GetVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
         if (item?.DataContext is not RecordBranch branch) return;
         try { ApplyFields(); if (Records.SelectedItems?.Contains(branch) != true) Records.SelectedItem = branch; }
-        catch (Exception error) { args.Handled = true; Status.Text = "Edit not applied: " + error.Message; }
+        catch (Exception error) { args.Handled = true; Status.Text = Translate("Ui.EditNotApplied") + error.Message; }
     }
 
     private void FocusOrdinal(int ordinal)
@@ -83,17 +83,17 @@ public sealed partial class EditorWindow
 
     private async Task RemoveSelectedRecordsAsync()
     {
-        if (document is null) throw new InvalidOperationException("Open a file first.");
+        if (document is null) throw new InvalidOperationException(Translate("Ui.OpenAFileFirst"));
         ApplyFields();
         var selected = SelectedRowsToRemove();
         if (selected.Count == 0) return;
-        if (!await AskAsync("Remove entries", $"Remove {selected.Count:N0} entries, including contained children?", "Remove")) return;
+        if (!await AskAsync(Translate("Ui.RemoveEntries"), Translate("Ui.RemoveEntriesIncludingContainedChildren", selected.Count), Translate("Ui.Remove"))) return;
         await EditDocumentAsync(copy => RemoveRecords(copy, selected), selected[0].Ordinal);
     }
 
     private async Task EditDocumentAsync(Action<CfgDocument> edit, int focusOrdinal)
     {
-        if (document is null) throw new InvalidOperationException("Open a file first.");
+        if (document is null) throw new InvalidOperationException(Translate("Ui.OpenAFileFirst"));
         ApplyFields();
         var checkpoint = CaptureSnapshot();
         CfgDocument rebuilt = await Task.Run(() =>
@@ -112,13 +112,13 @@ public sealed partial class EditorWindow
 
     private async Task<string?> AskNameAsync(string initial)
     {
-        var dialog = new Window { Title = "Add entry", Width = 480, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var dialog = new Window { Title = Translate("Ui.AddEntry"), Width = 480, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var name = new TextBox { Text = initial };
-        var add = new Button { Content = "Add" }; var cancel = new Button { Content = "Cancel" };
+        var add = new Button { Content = Translate("Ui.Add") }; var cancel = new Button { Content = Translate("Ui.Cancel") };
         add.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text)) dialog.Close(name.Text.Trim()); };
         cancel.Click += (_, _) => dialog.Close();
         dialog.Content = new StackPanel { Margin = new Thickness(16), Spacing = 12, Children =
-        { new TextBlock { Text = "Record name" }, name, new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { add, cancel } } } };
+        { new TextBlock { Text = Translate("Ui.RecordName") }, name, new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { add, cancel } } } };
         return await dialog.ShowDialog<string?>(this);
     }
 
@@ -126,18 +126,18 @@ public sealed partial class EditorWindow
 
     private async Task AddRecordAsync(EntryPlacement placement)
     {
-        if (document is null) throw new InvalidOperationException("Open or create a file before adding entries.");
+        if (document is null) throw new InvalidOperationException(Translate("Ui.OpenOrCreateAFileBeforeAdding"));
         ApplyFields();
         var branch = placement == EntryPlacement.Root ? null : Records.SelectedItem as RecordBranch;
         bool child = placement == EntryPlacement.Child;
-        if (child && branch is null) throw new InvalidOperationException("Select the parent entry or list first.");
+        if (child && branch is null) throw new InvalidOperationException(Translate("Ui.SelectTheParentEntryOrListFirst"));
         if (document.Format == BinaryFormat.Rdbnp)
         {
-            string listName = branch?.ListName ?? throw new InvalidOperationException("Select a list or entry first.");
-            if (child && branch!.Record is not null) throw new InvalidOperationException("This entry has no native child records. Select a list to add an entry inside it.");
-            if (!child && branch!.Record is null) throw new InvalidOperationException("Select an entry to add a sibling, or choose As child to add inside this list.");
+            string listName = branch?.ListName ?? throw new InvalidOperationException(Translate("Ui.SelectAListOrEntryFirst"));
+            if (child && branch!.Record is not null) throw new InvalidOperationException(Translate("Ui.ThisEntryHasNoNativeChildRecords"));
+            if (!child && branch!.Record is null) throw new InvalidOperationException(Translate("Ui.SelectAnEntryToAddASibling"));
             var list = document.GetList(listName);
-            CfgRow template = branch.Record?.Row ?? list.Rows.FirstOrDefault() ?? throw new InvalidOperationException("This empty native list has no entry template. Open a file containing this entry type.");
+            CfgRow template = branch.Record?.Row ?? list.Rows.FirstOrDefault() ?? throw new InvalidOperationException(Translate("Ui.ThisEmptyNativeListHasNoEntry"));
             int index = child ? list.Rows.Count : branch.Record!.ListIndex + 1;
             int ordinal = allRecords.TakeWhile(item => item.ListName != listName).Count() + index;
             await EditDocumentAsync(copy => InsertNativeEntry(copy, listName, index, template), ordinal);
@@ -147,7 +147,7 @@ public sealed partial class EditorWindow
         var parent = child ? branch : branch?.Parent;
         string? parentName = parent?.Record?.Row.Name;
         var childNames = parentName is null ? [] : ChildEntryNames(parentName).ToArray();
-        if (child && childNames.Length == 0) throw new InvalidOperationException("The Structure defines no child relationship for this entry. Load a Structure that describes its children.");
+        if (child && childNames.Length == 0) throw new InvalidOperationException(Translate("Ui.TheStructureDefinesNoChildRelationshipFor"));
         bool closing = branch?.Record is { } selected && IsClosingEntry(selected.Row.Name);
         string initial = child || closing ? childNames.FirstOrDefault() ?? "NEW_ENTRY" : branch?.Record?.Row.Name ?? "NEW_ENTRY";
         string? name = await AskNameAsync(initial);
@@ -173,9 +173,9 @@ public sealed partial class EditorWindow
             if (!string.IsNullOrEmpty(end)) copy.InsertRow(insertion + 1, Create(end));
             var after = RowParents(copy);
             if (!after.TryGetValue(added, out var actualParent) || !ReferenceEquals(actualParent, expectedParent))
-                throw new InvalidOperationException("The Structure cannot place this entry at the requested level. Choose a compatible entry name or load the matching Structure.");
+                throw new InvalidOperationException(Translate("Ui.TheStructureCannotPlaceThisEntryAt"));
             if (before.Any(item => !after.TryGetValue(item.Key, out var newParent) || !ReferenceEquals(item.Value, newParent)))
-                throw new InvalidOperationException("Adding this entry would change the parent of an existing entry. Choose a compatible entry name.");
+                throw new InvalidOperationException(Translate("Ui.AddingThisEntryWouldChangeTheParent"));
         }, insertion);
     }
 
@@ -198,7 +198,7 @@ public sealed partial class EditorWindow
         if (source.GetVisualAncestors().Prepend(source).OfType<MenuItem>().FirstOrDefault() != menu) return;
         if (!canAddSibling) return;
         args.Handled = true; Records.ContextMenu?.Close();
-        await RunAsync("Add entry", () => AddRecordAsync(EntryPlacement.Sibling));
+        await RunAsync(Translate("Ui.AddEntry"), () => AddRecordAsync(EntryPlacement.Sibling));
     }
 
     private async void AddContextKeyDown(object? sender, KeyEventArgs args)
@@ -206,7 +206,7 @@ public sealed partial class EditorWindow
         if (args.Key is not (Key.Enter or Key.Space) || !ReferenceEquals(args.Source, sender)) return;
         if (!canAddSibling) return;
         args.Handled = true; Records.ContextMenu?.Close();
-        await RunAsync("Add entry", () => AddRecordAsync(EntryPlacement.Sibling));
+        await RunAsync(Translate("Ui.AddEntry"), () => AddRecordAsync(EntryPlacement.Sibling));
     }
 
     private IEnumerable<string> ChildEntryNames(string name) =>
@@ -236,20 +236,20 @@ public sealed partial class EditorWindow
         var last = document!.GetRecordTree().LastOrDefault();
         return last?.Row is { } row && catalog.Counts.Any(rule => rule.Start == row.Name && rule.End.Length == 0) ? last.RowIndex : document.Rows.Count;
     }
-    private async void AddRootClicked(object? sender, RoutedEventArgs args) => await RunAsync("Add root entry", () => AddRecordAsync(EntryPlacement.Root));
+    private async void AddRootClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.AddRootEntry"), () => AddRecordAsync(EntryPlacement.Root));
     private async void AddSiblingClicked(object? sender, RoutedEventArgs args)
     {
         args.Handled = true;
-        await RunAsync("Add entry", () => AddRecordAsync(EntryPlacement.Sibling));
+        await RunAsync(Translate("Ui.AddEntry"), () => AddRecordAsync(EntryPlacement.Sibling));
     }
     private async void AddChildClicked(object? sender, RoutedEventArgs args)
     {
         args.Handled = true;
-        await RunAsync("Add child entry", () => AddRecordAsync(EntryPlacement.Child));
+        await RunAsync(Translate("Ui.AddChildEntry"), () => AddRecordAsync(EntryPlacement.Child));
     }
-    private async void AddValueClicked(object? sender, RoutedEventArgs args) => await RunAsync("Add value", async () =>
+    private async void AddValueClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.AddValue"), async () =>
     {
-        if (current is null) throw new InvalidOperationException("Select a record first.");
+        if (current is null) throw new InvalidOperationException(Translate("Ui.SelectARecordFirst"));
         int ordinal = current.Ordinal, index = current.Row.Values.Count;
         await EditDocumentAsync(copy => copy.InsertT2bValue(copy.Rows[ordinal], index, CfgValue.Signed(0)), ordinal);
     });
@@ -257,7 +257,7 @@ public sealed partial class EditorWindow
     {
         if (sender is not MenuItem { DataContext: FieldEdit field } || !field.CanRemove || current is null) return;
         int ordinal = current.Ordinal;
-        await RunAsync("Remove value", () => EditDocumentAsync(copy => copy.RemoveT2bValue(copy.Rows[ordinal], field.RootIndex), ordinal));
+        await RunAsync(Translate("Ui.RemoveValue"), () => EditDocumentAsync(copy => copy.RemoveT2bValue(copy.Rows[ordinal], field.RootIndex), ordinal));
     }
 
 }

@@ -15,8 +15,9 @@ internal sealed record RecordChoice(int Ordinal, CfgRow Row, string? ListName, i
 
 public sealed partial class EditorWindow : Window
 {
-    private static readonly FilePickerFileType DocumentFileType = new("BIN and CFG files")
+    private static FilePickerFileType DocumentFileType => new(Translate("Ui.BINAndCFGFiles"))
     { Patterns = ["*.bin", "*.cfg", "*.objbin", "*.cfgbin", "*.clobin", "*.mevbin", "*.fxbin", "*.fxbiny", "*bin"] };
+    private static FilePickerFileType AllFiles => new(Translate("Ui.AllFiles")) { Patterns = ["*"] };
     private readonly ObservableCollection<EditorSession> sessions = [];
     private EditorSession active;
     private StructureCatalog catalogRoot { get => active.CatalogRoot; set => active.CatalogRoot = value; }
@@ -54,7 +55,7 @@ public sealed partial class EditorWindow : Window
         AddContext.AddHandler(PointerPressedEvent, AddContextPressed, RoutingStrategies.Tunnel);
         AddContext.AddHandler(KeyDownEvent, AddContextKeyDown, RoutingStrategies.Tunnel);
         SetProfiles(); RebuildRecords(); UpdateControls();
-        Status.Text = catalogLoadErrors.Length == 0 ? "" : "Some Structures were not loaded: " + catalogLoadErrors;
+        Status.Text = catalogLoadErrors.Length == 0 ? "" : Translate("Ui.SomeStructuresWereNotLoaded") + catalogLoadErrors;
         changing = false;
         Closed += (_, _) => { findDelay.Stop(); searchDelay?.Cancel(); searchDelay?.Dispose(); };
         Closing += ClosingWindow;
@@ -80,7 +81,7 @@ public sealed partial class EditorWindow : Window
         foreach (var control in controls) control.IsEnabled = false;
         Status.Text = "";
         try { await action(); return true; }
-        catch (Exception error) { Status.Text = $"{operation} failed: {error.Message}"; return false; }
+        catch (Exception error) { Status.Text = Translate("Ui.Failed", operation, error.Message); return false; }
         finally
         {
             foreach (var control in controls) control.IsEnabled = true;
@@ -88,7 +89,7 @@ public sealed partial class EditorWindow : Window
         }
     }
 
-    public Task<bool> OpenPathAsync(string path) => RunAsync("Open file", async () =>
+    public Task<bool> OpenPathAsync(string path) => RunAsync(Translate("Ui.OpenFile"), async () =>
     {
         ApplyFields();
         var fullPath = Path.GetFullPath(path);
@@ -117,7 +118,7 @@ public sealed partial class EditorWindow : Window
         args.Handled = true;
         if (busy) return;
         var files = args.DataTransfer.TryGetFiles()?.Where(IsSupportedDrop).Select(item => item.TryGetLocalPath()!).ToArray() ?? [];
-        if (files.Length == 0) { Status.Text = "Drop local BIN or CFG files. Lua files and folders are not supported."; return; }
+        if (files.Length == 0) { Status.Text = Translate("Ui.DropLocalBINOrCFGFilesLua"); return; }
         foreach (string path in files)
             if (!await OpenPathAsync(path)) break;
     }
@@ -129,14 +130,14 @@ public sealed partial class EditorWindow : Window
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Open BIN or CFG", AllowMultiple = true,
-                FileTypeFilter = [DocumentFileType, FilePickerFileTypes.All]
+                Title = Translate("Ui.OpenBINOrCFG"), AllowMultiple = true,
+                FileTypeFilter = [DocumentFileType, AllFiles]
             });
             foreach (var file in files)
                 if (file.TryGetLocalPath() is string path) await OpenPathAsync(path);
-                else Status.Text = "Choose a local file so it can be opened safely.";
+                else Status.Text = Translate("Ui.ChooseALocalFileSoItCan");
         }
-        catch (Exception error) { Status.Text = "Open failed: " + error.Message; }
+        catch (Exception error) { Status.Text = Translate("Ui.OpenFailed") + error.Message; }
     }
 
     private void SetProfiles()
@@ -151,11 +152,11 @@ public sealed partial class EditorWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import Structure", AllowMultiple = true,
-            FileTypeFilter = [new FilePickerFileType("Structure catalogs") { Patterns = ["*.cfg"] }]
+            Title = Translate("Ui.ImportStructure"), AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType(Translate("Ui.StructureCatalogs")) { Patterns = ["*.cfg"] }]
         });
         if (files.Count == 0) return;
-        await RunAsync("Import Structure", async () =>
+        await RunAsync(Translate("Ui.ImportStructure"), async () =>
         {
             ApplyFields();
             foreach (var selectedFile in files)
@@ -173,7 +174,7 @@ public sealed partial class EditorWindow : Window
     private async void ProfileChanged(object? sender, SelectionChangedEventArgs args)
     {
         if (changing || Profiles.SelectedItem is not StructureChoice choice || ReferenceEquals(choice.Catalog, catalog)) return;
-        await RunAsync("Select Structure", async () =>
+        await RunAsync(Translate("Ui.SelectStructure"), async () =>
         {
             try
             {
@@ -230,7 +231,7 @@ public sealed partial class EditorWindow : Window
         QueueFindResults();
     }
 
-    private Task<bool> FindRecordsAsync(CancellationToken token) => RunAsync("Search", () => FilterAsync(token),
+    private Task<bool> FindRecordsAsync(CancellationToken token) => RunAsync(Translate("Ui.Search"), () => FilterAsync(token),
         [MainMenu, FileActions, Tabs, Records, FieldPanel, RootAdd, Profiles]);
 
     private async Task FilterAsync(CancellationToken token)
@@ -314,7 +315,7 @@ public sealed partial class EditorWindow : Window
     {
         args.Handled = true;
         if (sender is Button { DataContext: RecordBranch branch })
-            await RunAsync("Toggle records", () => { ToggleBranch(branch); return Task.CompletedTask; });
+            await RunAsync(Translate("Ui.ToggleRecords"), () => { ToggleBranch(branch); return Task.CompletedTask; });
     }
 
     private async void TreeKeyDown(object? sender, KeyEventArgs args)
@@ -328,12 +329,12 @@ public sealed partial class EditorWindow : Window
         if (args.Key == Key.Delete || args.Key == Key.Back && args.KeyModifiers.HasFlag(KeyModifiers.Meta))
         {
             args.Handled = true;
-            if (CanRemoveSelectedRecords()) await RunAsync("Remove entries", RemoveSelectedRecordsAsync);
+            if (CanRemoveSelectedRecords()) await RunAsync(Translate("Ui.RemoveEntries"), RemoveSelectedRecordsAsync);
             return;
         }
         if (Records.SelectedItem is not RecordBranch branch || args.Key is not (Key.Left or Key.Right)) return;
         args.Handled = true;
-        await RunAsync("Navigate records", () =>
+        await RunAsync(Translate("Ui.NavigateRecords"), () =>
         {
             ApplyFields();
             if (args.Key == Key.Right)
@@ -357,14 +358,14 @@ public sealed partial class EditorWindow : Window
         catch (Exception error)
         {
             changing = true; Records.SelectedItem = branches.FirstOrDefault(branch => branch.Record == current); changing = false;
-            Status.Text = "Edit not applied: " + error.Message;
+            Status.Text = Translate("Ui.EditNotApplied") + error.Message;
         }
     }
 
     private void BuildFields()
     {
         editors.Clear();
-        if (current is null || document is null) { UpdateControls(); return; }
+        if (current is null || document is null) { UpdateControls(); RefreshTextPreview(); return; }
         var row = current.Row;
         var definitions = catalog.GetFields(document.Format, row.Name, row.Values.Count);
         var types = document.Types;
@@ -379,6 +380,7 @@ public sealed partial class EditorWindow : Window
         }
         foreach (var field in editors) field.SearchQuery = Search.Text ?? "";
         UpdateControls();
+        RefreshTextPreview();
 
         string DisplayLabel(int root, int[] path, string fallback) => active.UseTags ? catalog.GetFieldLabel(document.Format, row.Name, row.Values.Count, string.Join(".", new[] { root }.Concat(path))) ?? fallback : fallback;
 
@@ -444,16 +446,16 @@ public sealed partial class EditorWindow : Window
 
     private async Task SaveAsAsync()
     {
-        if (document is null) { Status.Text = "Open a file before saving."; return; }
+        if (document is null) { Status.Text = Translate("Ui.OpenAFileBeforeSaving"); return; }
         ApplyFields();
         var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save reconstructed BIN", ShowOverwritePrompt = true,
+            Title = Translate("Ui.SaveReconstructedBIN"), ShowOverwritePrompt = true,
             SuggestedFileName = sourcePath.Length == 0 ? active.UnsavedName + ".cfg.bin" : Path.GetFileNameWithoutExtension(sourcePath) + ".edited.bin",
-            FileTypeChoices = [new FilePickerFileType("BIN file") { Patterns = ["*.bin"] }]
+            FileTypeChoices = [new FilePickerFileType(Translate("Ui.BINFile")) { Patterns = ["*.bin"] }]
         });
         if (target is null) return;
-        string path = target.TryGetLocalPath() ?? throw new IOException("Choose a local destination for atomic saving.");
+        string path = target.TryGetLocalPath() ?? throw new IOException(Translate("Ui.ChooseALocalDestinationForAtomicSaving"));
         await WriteDocumentAsync(path, false, true);
     }
 
@@ -471,7 +473,7 @@ public sealed partial class EditorWindow : Window
 
     private async Task DuplicateRecordAsync()
     {
-        if (document is null || current is null) throw new InvalidOperationException("Select a record first.");
+        if (document is null || current is null) throw new InvalidOperationException(Translate("Ui.SelectARecordFirst"));
         ApplyFields(); var selected = SelectedRecords();
         if (selected.Count == 0) return;
         await EditDocumentAsync(copy => DuplicateRecords(copy, selected), selected[^1].Ordinal + 1);
@@ -495,11 +497,11 @@ public sealed partial class EditorWindow : Window
     private async Task<bool> AskAsync(string title, string message, string accept)
         => await AskAsync(this, title, message, accept);
 
-    private async Task<bool> AskAsync(Window owner, string title, string message, string accept, string cancel = "Keep editing")
+    private async Task<bool> AskAsync(Window owner, string title, string message, string accept, string? cancel = null)
     {
         var dialog = new Window { Title = title, Width = 470, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var yes = new Button { Content = accept };
-        var no = new Button { Content = cancel };
+        var no = new Button { Content = cancel ?? Translate("Ui.KeepEditing") };
         yes.Click += (_, _) => dialog.Close(true); no.Click += (_, _) => dialog.Close(false);
         dialog.Content = new StackPanel { Margin = new Thickness(16), Spacing = 12, Children = { new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { no, yes } } } };
         return await dialog.ShowDialog<bool>(owner);
@@ -508,13 +510,13 @@ public sealed partial class EditorWindow : Window
     private async void ClosingWindow(object? sender, WindowClosingEventArgs args)
     {
         if (allowClose) return;
-        if (busy) { args.Cancel = true; Status.Text = "Wait for the current operation to finish before closing."; return; }
+        if (busy) { args.Cancel = true; Status.Text = Translate("Ui.WaitForTheCurrentOperationToFinish"); return; }
         try { ApplyLabels(); }
-        catch (Exception error) { args.Cancel = true; Status.Text = "Cannot close: " + error.Message; return; }
+        catch (Exception error) { args.Cancel = true; Status.Text = Translate("Ui.CannotClose") + error.Message; return; }
         int modified = sessions.Count(session => ReferenceEquals(session, active) ? HasChanges : session.Dirty);
         if (modified == 0) return;
         args.Cancel = true;
-        if (await AskAsync("Unsaved changes", $"Close Sienna Editor and discard changes in {modified} file(s)?", "Discard and close")) { allowClose = true; Close(); }
+        if (await AskAsync(Translate("Ui.UnsavedChanges"), Translate("Ui.CloseSiennaEditorAndDiscardChangesIn", modified), Translate("Ui.DiscardAndClose"))) { allowClose = true; Close(); }
     }
 
     private async void WindowKeyDown(object? sender, KeyEventArgs args)
@@ -526,8 +528,8 @@ public sealed partial class EditorWindow : Window
             : args.KeyModifiers == KeyModifiers.Control))
         { args.Handled = true; FindReplaceClicked(this, new RoutedEventArgs()); }
         else if (args.Key == Key.Z && args.KeyModifiers.HasFlag(KeyModifiers.Shift) || args.Key == Key.Y)
-        { args.Handled = true; await RunAsync("Redo", RedoAsync); }
-        else if (args.Key == Key.Z) { args.Handled = true; await RunAsync("Undo", UndoAsync); }
+        { args.Handled = true; await RunAsync(Translate("Ui.Redo"), RedoAsync); }
+        else if (args.Key == Key.Z) { args.Handled = true; await RunAsync(Translate("Ui.Undo"), UndoAsync); }
         else if (args.Key == Key.E && args.KeyModifiers.HasFlag(KeyModifiers.Shift)) { args.Handled = true; ExportBatchClicked(this, new RoutedEventArgs()); }
         else if (args.Key == Key.N) { args.Handled = true; await NewDocumentAsync(); }
         else if (args.Key == Key.O) { args.Handled = true; await PickFilesAsync(); }
@@ -541,17 +543,17 @@ public sealed partial class EditorWindow : Window
         if (args.KeyModifiers == KeyModifiers.Alt && (args.Key == Key.S || args.PhysicalKey == PhysicalKey.S))
         {
             args.Handled = true;
-            await RunAsync("Save all", SaveAllAsync);
+            await RunAsync(Translate("Ui.SaveAll77"), SaveAllAsync);
         }
         else if (args.Key == Key.S && args.KeyModifiers == (primary | KeyModifiers.Shift))
         {
             args.Handled = true;
-            await RunAsync("Save As", SaveAsAsync);
+            await RunAsync(Translate("Ui.SaveAs"), SaveAsAsync);
         }
         else if (args.Key == Key.S && args.KeyModifiers == primary)
         {
             args.Handled = true;
-            await RunAsync("Save", async () => { await SaveCurrentAsync(); });
+            await RunAsync(Translate("Ui.Save"), async () => { await SaveCurrentAsync(); });
         }
     }
 
@@ -565,7 +567,7 @@ public sealed partial class EditorWindow : Window
         args.Handled = true;
         await SearchAsync(TimeSpan.Zero);
     }
-    private async void SaveBinClicked(object? sender, RoutedEventArgs args) => await RunAsync("Save BIN", SaveAsAsync);
-    private async void DuplicateClicked(object? sender, RoutedEventArgs args) => await RunAsync("Duplicate record", DuplicateRecordAsync);
-    private async void DeleteClicked(object? sender, RoutedEventArgs args) => await RunAsync("Remove entries", RemoveSelectedRecordsAsync);
+    private async void SaveBinClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.SaveBIN"), SaveAsAsync);
+    private async void DuplicateClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.DuplicateRecord"), DuplicateRecordAsync);
+    private async void DeleteClicked(object? sender, RoutedEventArgs args) => await RunAsync(Translate("Ui.RemoveEntries"), RemoveSelectedRecordsAsync);
 }

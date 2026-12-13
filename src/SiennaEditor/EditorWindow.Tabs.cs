@@ -24,16 +24,16 @@ public sealed partial class EditorWindow
     {
         if (busy || DocumentTab(args.Source) is not { DataContext: EditorSession session } tab) return;
 
-        var duplicate = new MenuItem { Header = "Duplicate", IsEnabled = session.Document is not null };
+        var duplicate = new MenuItem { Header = Translate("Ui.Duplicate"), IsEnabled = session.Document is not null };
         var reveal = new MenuItem
         {
-            Header = OperatingSystem.IsMacOS() ? "Show in Finder" : OperatingSystem.IsWindows() ? "Show in File Explorer" : "Show in File Manager",
+            Header = OperatingSystem.IsMacOS() ? Translate("Ui.ShowInFinder") : OperatingSystem.IsWindows() ? Translate("Ui.ShowInFileExplorer") : Translate("Ui.ShowInFileManager"),
             IsEnabled = File.Exists(session.SourcePath)
         };
         AutomationProperties.SetAutomationId(duplicate, "duplicate-tab");
         AutomationProperties.SetAutomationId(reveal, "reveal-tab");
-        duplicate.Click += async (_, _) => await RunAsync("Duplicate tab", () => DuplicateSessionAsync(session));
-        reveal.Click += async (_, _) => await RunAsync("Show file", () => RevealSessionAsync(session));
+        duplicate.Click += async (_, _) => await RunAsync(Translate("Ui.DuplicateTab"), () => DuplicateSessionAsync(session));
+        reveal.Click += async (_, _) => await RunAsync(Translate("Ui.ShowFile"), () => RevealSessionAsync(session));
 
         var menu = new ContextMenu { Items = { duplicate, reveal } };
         if (!args.TryGetPosition(tab, out _)) menu.Placement = PlacementMode.Bottom;
@@ -53,7 +53,7 @@ public sealed partial class EditorWindow
         string name = session.SourcePath.Length == 0 ? session.UnsavedName : Path.GetFileNameWithoutExtension(session.SourcePath);
         var duplicate = new EditorSession(session.CatalogRoot, session.Catalog, session.CatalogName)
         {
-            Document = copy, UnsavedName = name + " copy", Dirty = true, IsAuthoring = session.IsAuthoring, UseTags = session.UseTags,
+            Document = copy, UnsavedName = name + Translate("Ui.CopySuffix"), Dirty = true, IsAuthoring = session.IsAuthoring, UseTags = session.UseTags,
             Search = session.Search, NavigationSaved = session.NavigationSaved, SelectedOrdinal = session.SelectedOrdinal
         };
         duplicate.Expanded.UnionWith(session.Expanded);
@@ -64,7 +64,7 @@ public sealed partial class EditorWindow
     private async Task RevealSessionAsync(EditorSession session)
     {
         string path = session.SourcePath;
-        if (!File.Exists(path)) throw new FileNotFoundException("The file is no longer at its original location.", path);
+        if (!File.Exists(path)) throw new FileNotFoundException(Translate("Ui.TheFileIsNoLongerAtIts"), path);
 
         if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
         {
@@ -72,14 +72,14 @@ public sealed partial class EditorWindow
             var start = new ProcessStartInfo(mac ? "/usr/bin/open" : "explorer.exe");
             start.ArgumentList.Add(mac ? "-R" : "/select,");
             start.ArgumentList.Add(path);
-            using var process = Process.Start(start) ?? throw new IOException("The file manager did not start.");
+            using var process = Process.Start(start) ?? throw new IOException(Translate("Ui.TheFileManagerDidNotStart"));
             if (mac)
             {
                 await process.WaitForExitAsync();
-                if (process.ExitCode != 0) throw new IOException("Finder could not reveal the file.");
+                if (process.ExitCode != 0) throw new IOException(Translate("Ui.FinderCouldNotRevealTheFile"));
             }
         }
         else if (!await Launcher.LaunchDirectoryInfoAsync(new FileInfo(path).Directory!))
-            throw new IOException("The file manager could not open the containing folder.");
+            throw new IOException(Translate("Ui.TheFileManagerCouldNotOpenThe"));
     }
 }

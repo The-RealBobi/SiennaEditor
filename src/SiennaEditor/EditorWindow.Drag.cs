@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using CFGBINManager;
 
@@ -10,29 +8,6 @@ namespace SiennaEditor;
 
 public sealed partial class EditorWindow
 {
-    private static void AllowPathDrop<T>(TextBox field, Func<string, Task> acceptPath) where T : IStorageItem
-    {
-        DragDrop.SetAllowDrop(field, true);
-        field.AddHandler(DragDrop.DragOverEvent, (_, e) =>
-        {
-            e.DragEffects = field.IsEffectivelyEnabled && e.DataTransfer.Contains(DataFormat.File)
-                ? e.DragEffects & DragDropEffects.Copy : DragDropEffects.None;
-            e.Handled = true;
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
-        field.AddHandler(DragDrop.DropEvent, async (_, e) =>
-        {
-            e.Handled = true;
-            if (!field.IsEffectivelyEnabled || e.DataTransfer.TryGetFiles() is not [T item]
-                || item.TryGetLocalPath() is not string path)
-            {
-                e.DragEffects = DragDropEffects.None;
-                return;
-            }
-
-            await acceptPath(path);
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
-    }
-
     private RecordBranch? dragSource;
     private RecordBranch? dragTarget;
     private ListBoxItem? dragMarker;
@@ -94,7 +69,7 @@ public sealed partial class EditorWindow
         args.Pointer.Capture(null);
         args.Handled = true;
         if (source is null || target is null) {  return; }
-        await RunAsync("Move entry", () => MoveEntryAsync(source, target, child));
+        await RunAsync(Translate("Ui.MoveEntry"), () => MoveEntryAsync(source, target, child));
     }
 
     private void ClearEntryDrag()
@@ -105,24 +80,24 @@ public sealed partial class EditorWindow
 
     private async Task MoveEntryAsync(RecordBranch source, RecordBranch target, bool child)
     {
-        if (document is null || source.Record is null) throw new InvalidOperationException("Select a movable entry.");
+        if (document is null || source.Record is null) throw new InvalidOperationException(Translate("Ui.SelectAMovableEntry"));
         if (document.Format == BinaryFormat.Rdbnp)
         {
-            if (source.ListName != target.ListName) throw new InvalidOperationException("Native list schemas cannot be changed by dragging. Move entries within the same list.");
-            if (child && target.Record is not null) throw new InvalidOperationException("This native entry has no owned child records. Drop at the same level or onto its list.");
-            if (!child && target.Record is null) throw new InvalidOperationException("Native lists cannot be reordered as entries. Drop to the right to move inside the list.");
+            if (source.ListName != target.ListName) throw new InvalidOperationException(Translate("Ui.NativeListSchemasCannotBeChangedBy"));
+            if (child && target.Record is not null) throw new InvalidOperationException(Translate("Ui.ThisNativeEntryHasNoOwnedChild"));
+            if (!child && target.Record is null) throw new InvalidOperationException(Translate("Ui.NativeListsCannotBeReorderedAsEntries"));
             string list = source.ListName!;
             int destination = target.Record is null ? document.GetList(list).Rows.Count : target.Record.ListIndex + 1;
             int focus = source.Record.Ordinal - source.Record.ListIndex + (destination > source.Record.ListIndex ? destination - 1 : destination);
             await EditDocumentAsync(copy => copy.MoveListRows(list, source.Record.ListIndex, 1, destination), focus);
             return;
         }
-        if (target.Record is null) throw new InvalidOperationException("Select a destination entry.");
+        if (target.Record is null) throw new InvalidOperationException(Translate("Ui.SelectADestinationEntry"));
         var moving = BranchRows(source);
         int start = moving[0].Ordinal, count = moving.Count;
         var parent = child ? target : target.Parent;
         bool closing = IsClosingEntry(target.Record.Row.Name);
-        if (child && closing) throw new InvalidOperationException("A closing entry cannot contain children.");
+        if (child && closing) throw new InvalidOperationException(Translate("Ui.AClosingEntryCannotContainChildren"));
         int destinationIndex = child ? target.Record.Ordinal + 1 : closing ? target.Record.Ordinal : BranchRows(target)[^1].Ordinal + 1;
         if (active.IsAuthoring)
         {
@@ -131,7 +106,7 @@ public sealed partial class EditorWindow
         }
         if (destinationIndex >= start && destinationIndex <= start + count)
         {
-            if (!ReferenceEquals(source.Parent, parent)) throw new InvalidOperationException("The Structure cannot represent that level change at this position. Choose a compatible destination.");
+            if (!ReferenceEquals(source.Parent, parent)) throw new InvalidOperationException(Translate("Ui.TheStructureCannotRepresentThatLevelChange"));
              return;
         }
         int parentOrdinal = parent?.Record?.Ordinal ?? -1;
@@ -144,9 +119,9 @@ public sealed partial class EditorWindow
             copy.MoveT2bRows(start, count, destinationIndex);
             var after = RowParents(copy);
             if (!ReferenceEquals(after[root], expectedParent))
-                throw new InvalidOperationException("The Structure cannot preserve this parent-child relationship in the BIN. Choose a compatible destination.");
+                throw new InvalidOperationException(Translate("Ui.TheStructureCannotPreserveThisParentChild"));
             if (before.Any(item => !ReferenceEquals(item.Key, root) && !ReferenceEquals(item.Value, after[item.Key])))
-                throw new InvalidOperationException("This move would change the parent of another entry. Move its complete branch to a compatible destination.");
+                throw new InvalidOperationException(Translate("Ui.ThisMoveWouldChangeTheParentOf"));
         }, focusOrdinal);
     }
 

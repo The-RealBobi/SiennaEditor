@@ -13,20 +13,18 @@ public sealed partial class EditorWindow
     {
         if (busy) return;
         try { ApplyFields(); }
-        catch (Exception error) { Status.Text = "Cannot export: " + error.Message; return; }
+        catch (Exception error) { Status.Text = Translate("Ui.CannotExport") + error.Message; return; }
         var dialog = new Window
         {
-            Title = "Export batch", Width = 620, Height = 520, MinWidth = 560, MinHeight = 460,
+            Title = Translate("Ui.ExportBatch"), Width = 620, Height = 520, MinWidth = 560, MinHeight = 460,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily
         };
-        var input = new TextBox { IsReadOnly = true, PlaceholderText = "Select a folder containing BIN files" };
-        var output = new TextBox { IsReadOnly = true, PlaceholderText = "Select an output folder" };
-        Avalonia.Automation.AutomationProperties.SetAutomationId(input, "batch-source-folder");
-        Avalonia.Automation.AutomationProperties.SetAutomationId(output, "batch-output-folder");
-        var browse = new Button { Content = "Browse…" };
-        var browseOutput = new Button { Content = "Browse…" };
-        var recursive = new CheckBox { Content = "Recursive batch" };
-        var custom = new CheckBox { Content = "Custom output folder" };
+        var input = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.SelectAFolderContainingBINFiles") };
+        var output = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.SelectAnOutputFolder") };
+        var browse = new Button { Content = Translate("Ui.Browse") };
+        var browseOutput = new Button { Content = Translate("Ui.Browse") };
+        var recursive = new CheckBox { Content = Translate("Ui.RecursiveBatch") };
+        var custom = new CheckBox { Content = Translate("Ui.CustomOutputFolder") };
         var outputRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
         outputRow.Children.Add(output); Grid.SetColumn(browseOutput, 1); outputRow.Children.Add(browseOutput);
         custom.IsCheckedChanged += (_, _) => outputRow.IsVisible = custom.IsChecked == true;
@@ -34,50 +32,38 @@ public sealed partial class EditorWindow
         sourceRow.Children.Add(input); Grid.SetColumn(browse, 1); sourceRow.Children.Add(browse);
         DocumentExportFormat[] formats = [DocumentExportFormat.Cfg, DocumentExportFormat.Json, DocumentExportFormat.Xml, DocumentExportFormat.Yaml];
         var format = new ComboBox { ItemsSource = formats.Select(DocumentFiles.ExportLabel).ToArray(), SelectedIndex = 0 };
-        Avalonia.Automation.AutomationProperties.SetName(format, "Export format");
+        Avalonia.Automation.AutomationProperties.SetName(format, Translate("Ui.ExportFormat"));
         Avalonia.Automation.AutomationProperties.SetAutomationId(format, "batch-export-format");
         var formatRow = new StackPanel
         {
             Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8,
-            Children = { new TextBlock { Text = "Format", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, format }
+            Children = { new TextBlock { Text = Translate("Ui.Format"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, format }
         };
         var options = new StackPanel { Spacing = 12, Children = { sourceRow, recursive, custom, outputRow, formatRow } };
         var progress = new ProgressBar { Minimum = 0, Maximum = 1, Height = 7 };
         var summary = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var details = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 120 };
-        var export = new Button { Content = "Export", IsEnabled = false };
-        var close = new Button { Content = "Close" };
+        var export = new Button { Content = Translate("Ui.Export"), IsEnabled = false };
+        var close = new Button { Content = Translate("Ui.Close") };
         bool running = false; CancellationTokenSource? cancellation = null;
-        Task SetFolder(TextBox field, string path)
-        {
-            if (!running)
-            {
-                field.Text = path;
-                export.IsEnabled = !string.IsNullOrEmpty(input.Text);
-                summary.Text = "";
-            }
-            return Task.CompletedTask;
-        }
-        AllowPathDrop<IStorageFolder>(input, path => SetFolder(input, path));
-        AllowPathDrop<IStorageFolder>(output, path => SetFolder(output, path));
         async Task PickFolder(TextBox destination)
         {
             try
             {
-                var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Select folder", AllowMultiple = false });
-                if (folders.Count == 1)
-                    await SetFolder(destination, folders[0].TryGetLocalPath() ?? throw new IOException("Choose a local folder."));
+                var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Translate("Ui.SelectFolder"), AllowMultiple = false });
+                if (folders.Count == 1) destination.Text = folders[0].TryGetLocalPath() ?? throw new IOException(Translate("Ui.ChooseALocalFolder"));
+                export.IsEnabled = !string.IsNullOrEmpty(input.Text);
             }
-            catch (Exception error) { summary.Text = "Cannot select folder: " + error.Message; }
+            catch (Exception error) { summary.Text = Translate("Ui.CannotSelectFolder") + error.Message; }
         }
         browse.Click += async (_, _) => await PickFolder(input);
         browseOutput.Click += async (_, _) => await PickFolder(output);
         close.Click += (_, _) => { if (running) cancellation?.Cancel(); else dialog.Close(); };
-        dialog.Closing += (_, e) => { if (running) { e.Cancel = true; cancellation?.Cancel(); summary.Text = "Cancelling after the current file…"; } };
+        dialog.Closing += (_, e) => { if (running) { e.Cancel = true; cancellation?.Cancel(); summary.Text = Translate("Ui.CancellingAfterTheCurrentFile"); } };
         export.Click += async (_, _) =>
         {
             if (running) return;
-            if (custom.IsChecked == true && string.IsNullOrEmpty(output.Text)) { summary.Text = "Select the output folder first."; return; }
+            if (custom.IsChecked == true && string.IsNullOrEmpty(output.Text)) { summary.Text = Translate("Ui.SelectTheOutputFolderFirst"); return; }
             string source = Path.GetFullPath(input.Text!);
             string destination = Path.GetFullPath(custom.IsChecked == true ? output.Text! : source);
             bool recurse = recursive.IsChecked == true;
@@ -86,7 +72,7 @@ public sealed partial class EditorWindow
             var selected = catalog.ProfileName is null ? root : root.ForProfile(catalog.ProfileName);
             var protectedPaths = sessions.Select(session => session.SourcePath).Concat(structureFiles.Select(file => file.Path))
                 .ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-            running = true; busy = true; options.IsEnabled = false; export.IsEnabled = false; close.Content = "Cancel";
+            running = true; busy = true; options.IsEnabled = false; export.IsEnabled = false; close.Content = Translate("Ui.Cancel");
             cancellation = new CancellationTokenSource(); var token = cancellation.Token;
             try
             {
@@ -99,8 +85,8 @@ public sealed partial class EditorWindow
                 summary.Text = result.ToString();
                 details.Text = string.Join(Environment.NewLine, result.Failures);
             }
-            catch (Exception error) { summary.Text = "Batch export failed: " + error.Message; }
-            finally { running = false; busy = false; options.IsEnabled = true; export.IsEnabled = true; close.Content = "Close"; cancellation.Dispose(); cancellation = null; }
+            catch (Exception error) { summary.Text = Translate("Ui.BatchExportFailed") + error.Message; }
+            finally { running = false; busy = false; options.IsEnabled = true; export.IsEnabled = true; close.Content = Translate("Ui.Close"); cancellation.Dispose(); cancellation = null; }
         };
         var body = new Grid { Margin = new Thickness(20), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"), RowSpacing = 14 };
         Grid.SetRow(options, 0); body.Children.Add(options); Grid.SetRow(progress, 1); body.Children.Add(progress);

@@ -8,6 +8,7 @@
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <PathMap>$(MSBuildProjectDirectory)=/_/src/SiennaEditor</PathMap>
+    <VictoryToolSource>$(MSBuildThisFileDirectory)../../dependency/VictoryTool</VictoryToolSource>
     <CfgBinManagerSource>$(MSBuildThisFileDirectory)../../dependency/CFGBINManager</CfgBinManagerSource>
     <UseCfgBinManagerSource Condition="Exists('$(CfgBinManagerSource)/src/CFGBINManager/CFGBINManager.csproj')">true</UseCfgBinManagerSource>
     <CfgBinManagerCatalog Condition="'$(UseCfgBinManagerSource)' == 'true'">$(CfgBinManagerSource)/data/structure.cfg</CfgBinManagerCatalog>
@@ -22,13 +23,24 @@
     <Content Include="$(CfgBinManagerCatalog)" Link="data/structure.cfg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="../../LICENSE-MATERIAL-DESIGN-ICONS.txt" Link="LICENSE-MATERIAL-DESIGN-ICONS.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="../../licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <AvaloniaResource Include="Assets/*.png" />
     <AvaloniaResource Include="Assets/FindReplace/*.png" />
     <EmbeddedResource Include="$(CfgBinManagerCatalog)" LogicalName="structure.cfg" />
+    <EmbeddedResource Include="Localization/*.json" LogicalName="SiennaEditor.Localization.%(Filename)%(Extension)" />
   </ItemGroup>
-  <Target Name="KeepCatalogExternal" AfterTargets="ComputeResolvedFilesToPublishList">
+  <ItemGroup>
+    <ProjectReference Include="$(VictoryToolSource)/src/VictoryTool.G4/VictoryTool.G4.csproj" />
+    <PackageReference Include="BCnEncoder.Net" Version="[2.3.0]" />
+    <PackageReference Include="CriFsV2Lib" Version="[2.1.2]" />
+    <PackageReference Include="System.IO.Hashing" Version="[10.0.16]" />
+  </ItemGroup>
+  <Target Name="KeepExternalResources" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <!-- Project references can supply this file before the host's content metadata. -->
+      <!-- The catalogue remains editable and the LGPL assemblies remain replaceable. -->
+      <ResolvedFileToPublish Condition="'%(ResolvedFileToPublish.Filename)' == 'CriFsV2Lib' Or '%(ResolvedFileToPublish.Filename)' == 'CriFsV2Lib.Definitions'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
       <ResolvedFileToPublish Condition="'%(ResolvedFileToPublish.RelativePath)' == 'data/structure.cfg' Or '%(ResolvedFileToPublish.RelativePath)' == 'data\structure.cfg'">
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>

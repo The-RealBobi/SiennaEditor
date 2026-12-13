@@ -11,7 +11,8 @@ internal sealed class EditorSession : INotifyPropertyChanged
     public StructureCatalog Catalog { get; set; }
     public string CatalogName { get; set; }
     public string SourcePath { get; set; } = "";
-    public string UnsavedName { get; init; } = "Untitled";
+    private string? unsavedName;
+    public string UnsavedName { get => unsavedName ?? Translate("Ui.Untitled"); init => unsavedName = value; }
     public DocumentHistory History { get; } = new();
     public bool Dirty { get => History.IsDirty; set { if (value) History.MarkUnsaved(); else History.MarkSaved(); } }
     public bool UseTags { get; set; } = true;
@@ -21,7 +22,7 @@ internal sealed class EditorSession : INotifyPropertyChanged
     public bool NavigationSaved { get; set; }
     public int SelectedOrdinal { get; set; } = -1;
     public HashSet<string> Expanded { get; } = [];
-    private string title = "Untitled";
+    private string title = Translate("Ui.Untitled");
     public string Title
     {
         get => title;

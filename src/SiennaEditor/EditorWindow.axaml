@@ -58,43 +58,44 @@
   </Window.Styles>
   <Grid x:Name="Workspace" RowDefinitions="25,46,34,Auto,*,24">
     <Menu x:Name="MainMenu" Background="{DynamicResource PanelBrush}">
-      <MenuItem Header="File">
-        <MenuItem Header="New" Click="NewClicked" InputGesture="Ctrl+N" />
-        <MenuItem Header="Open" Click="OpenClicked" InputGesture="Ctrl+O" />
+      <MenuItem Header="{DynamicResource Ui.File}">
+        <MenuItem Header="{DynamicResource Ui.New}" Click="NewClicked" InputGesture="Ctrl+N" />
+        <MenuItem Header="{DynamicResource Ui.Open}" Click="OpenClicked" InputGesture="Ctrl+O" />
         <Separator />
-        <MenuItem x:Name="SaveMenu" Header="Save" Click="SaveClicked" InputGesture="Ctrl+S" />
-        <MenuItem x:Name="SaveAsMenu" Header="Save As" Click="SaveBinClicked" InputGesture="Ctrl+Shift+S" />
-        <MenuItem Header="Save All" Click="SaveAllClicked" InputGesture="Alt+S" />
-        <MenuItem Header="Export">
+        <MenuItem x:Name="SaveMenu" Header="{DynamicResource Ui.Save}" Click="SaveClicked" InputGesture="Ctrl+S" />
+        <MenuItem x:Name="SaveAsMenu" Header="{DynamicResource Ui.SaveAs}" Click="SaveBinClicked" InputGesture="Ctrl+Shift+S" />
+        <MenuItem Header="{DynamicResource Ui.SaveAll}" Click="SaveAllClicked" InputGesture="Alt+S" />
+        <MenuItem Header="{DynamicResource Ui.Export}">
           <MenuItem Header="CFG" Click="ExportFormatClicked" />
           <MenuItem Header="JSON" Click="ExportFormatClicked" />
           <MenuItem Header="XML" Click="ExportFormatClicked" />
           <MenuItem Header="YAML" Click="ExportFormatClicked" />
         </MenuItem>
         <Separator />
-        <MenuItem Header="Close tab" Click="CloseActiveClicked" InputGesture="Ctrl+W" />
-        <MenuItem Header="Exit" Click="ExitClicked" />
+        <MenuItem Header="{DynamicResource Ui.CloseTab}" Click="CloseActiveClicked" InputGesture="Ctrl+W" />
+        <MenuItem Header="{DynamicResource Ui.Exit}" Click="ExitClicked" />
       </MenuItem>
-      <MenuItem Header="Edit">
-        <MenuItem x:Name="FindReplaceAction" Header="Find and Replace…" Click="FindReplaceClicked" InputGesture="Ctrl+H" />
+      <MenuItem Header="{DynamicResource Ui.Edit}">
+        <MenuItem x:Name="FindReplaceAction" Header="{DynamicResource Ui.FindAndReplace}" Click="FindReplaceClicked" InputGesture="Ctrl+H" />
         <Separator />
-        <MenuItem x:Name="UndoAction" Header="Undo" Click="UndoClicked" InputGesture="Ctrl+Z" AutomationProperties.AutomationId="undo-document" />
-        <MenuItem x:Name="RedoAction" Header="Redo" Click="RedoClicked" InputGesture="Ctrl+Shift+Z" AutomationProperties.AutomationId="redo-document" />
+        <MenuItem x:Name="UndoAction" Header="{DynamicResource Ui.Undo}" Click="UndoClicked" InputGesture="Ctrl+Z" AutomationProperties.AutomationId="undo-document" />
+        <MenuItem x:Name="RedoAction" Header="{DynamicResource Ui.Redo}" Click="RedoClicked" InputGesture="Ctrl+Shift+Z" AutomationProperties.AutomationId="redo-document" />
       </MenuItem>
-      <MenuItem Header="Settings" Click="SettingsClicked" />
-      <MenuItem Header="Tools">
-        <MenuItem Header="Export batch…" Click="ExportBatchClicked" InputGesture="Ctrl+Shift+E" />
+      <MenuItem Header="{DynamicResource Ui.Settings}" Click="SettingsClicked" />
+      <MenuItem Header="{DynamicResource Ui.Tools}">
+        <MenuItem Header="{DynamicResource Ui.ExportBatch16}" Click="ExportBatchClicked" InputGesture="Ctrl+Shift+E" />
         <MenuItem Header="ConflictMerge" Click="ConflictMergeClicked" />
         <MenuItem Header="OneForAll" Click="OneForAllClicked" />
+        <MenuItem Header="TextPreview" Click="TextPreviewClicked" />
       </MenuItem>
     </Menu>
     <Border x:Name="FileActions" Grid.Row="1" Background="{DynamicResource PanelBrush}" Padding="12,7">
       <Grid ColumnDefinitions="Auto,Auto,*">
-        <Button Click="OpenClicked" Margin="0,0,8,0" AutomationProperties.AutomationId="open-file" AutomationProperties.Name="Open" ToolTip.Tip="Open">
+        <Button Click="OpenClicked" Margin="0,0,8,0" AutomationProperties.AutomationId="open-file" AutomationProperties.Name="{DynamicResource Ui.Open}" ToolTip.Tip="{DynamicResource Ui.Open}">
           <Image Source="/Assets/open.png" Width="16" Height="16" />
         </Button>
         <Button Grid.Column="1" Click="SaveClicked" Margin="0,0,6,0" Background="{DynamicResource SelectedBrush}"
-                AutomationProperties.AutomationId="save-file" AutomationProperties.Name="Save" ToolTip.Tip="Save">
+                AutomationProperties.AutomationId="save-file" AutomationProperties.Name="{DynamicResource Ui.Save}" ToolTip.Tip="{DynamicResource Ui.Save}">
           <Image Source="/Assets/save.png" Width="16" Height="16" />
         </Button>
       </Grid>
@@ -112,7 +113,7 @@
           <StackPanel Orientation="Horizontal" Spacing="9" ToolTip.Tip="{Binding SourcePath}">
             <TextBlock Text="{Binding Title}" MaxWidth="290" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <Button Width="20" MinHeight="22" Padding="0" Background="Transparent" Click="CloseTabClicked"
-                    AutomationProperties.Name="Close file" ToolTip.Tip="Close tab">
+                    AutomationProperties.Name="{DynamicResource Ui.CloseFile}" ToolTip.Tip="{DynamicResource Ui.CloseTab}">
               <Image Source="/Assets/close.png" Width="12" Height="12" />
             </Button>
           </StackPanel>
@@ -123,43 +124,43 @@
             CornerRadius="5" Padding="10,7" Margin="12,8,12,0" HorizontalAlignment="Right" MaxWidth="730"
             AutomationProperties.AutomationId="find-replace">
       <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto" RowSpacing="5" ColumnSpacing="7">
-        <ToggleButton x:Name="ShowReplace" Content="Replace" IsChecked="True" IsCheckedChanged="ReplaceVisibilityChanged" ToolTip.Tip="Show or hide replacement controls" />
-        <TextBox Grid.Column="1" x:Name="FindText" PlaceholderText="Find in text values" MinWidth="125"
-                 TextChanged="FindTextChanged" AutomationProperties.Name="Find text" AutomationProperties.AutomationId="replace-find" />
+        <ToggleButton x:Name="ShowReplace" Content="{DynamicResource Ui.Replace}" IsChecked="True" IsCheckedChanged="ReplaceVisibilityChanged" ToolTip.Tip="{DynamicResource Ui.ShowOrHideReplacementControls}" />
+        <TextBox Grid.Column="1" x:Name="FindText" PlaceholderText="{DynamicResource Ui.FindInTextValues}" MinWidth="125"
+                 TextChanged="FindTextChanged" AutomationProperties.Name="{DynamicResource Ui.FindText}" AutomationProperties.AutomationId="replace-find" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <ToggleButton x:Name="MatchCase" Classes="find-icon" IsChecked="True" IsCheckedChanged="FindOptionChanged"
-                        ToolTip.Tip="Match case" AutomationProperties.Name="Match case">
+                        ToolTip.Tip="{DynamicResource Ui.MatchCase}" AutomationProperties.Name="{DynamicResource Ui.MatchCase}">
             <Image Source="/Assets/FindReplace/matchCase.png" />
           </ToggleButton>
           <ToggleButton x:Name="WholeWord" Classes="find-icon" IsCheckedChanged="FindOptionChanged"
-                        ToolTip.Tip="Match whole word" AutomationProperties.Name="Match whole word">
+                        ToolTip.Tip="{DynamicResource Ui.MatchWholeWord}" AutomationProperties.Name="{DynamicResource Ui.MatchWholeWord}">
             <Image Source="/Assets/FindReplace/matchWord.png" />
           </ToggleButton>
           <ToggleButton x:Name="UseRegex" Classes="find-icon" IsCheckedChanged="FindOptionChanged"
-                        ToolTip.Tip="Use regular expression" AutomationProperties.Name="Use regular expression">
+                        ToolTip.Tip="{DynamicResource Ui.UseRegularExpression}" AutomationProperties.Name="{DynamicResource Ui.UseRegularExpression}">
             <Image Source="/Assets/FindReplace/regularExpression.png" />
           </ToggleButton>
           <TextBlock x:Name="FindCount" MinWidth="48" VerticalAlignment="Center" AutomationProperties.AutomationId="find-count" />
           <Button x:Name="FindPrevious" Classes="find-icon" Click="FindPreviousClicked" IsEnabled="False"
-                  ToolTip.Tip="Previous match (Shift+Enter)" AutomationProperties.Name="Previous match">
+                  ToolTip.Tip="{DynamicResource Ui.PreviousMatchShiftEnter}" AutomationProperties.Name="{DynamicResource Ui.PreviousMatch}">
             <Image Source="/Assets/FindReplace/arrowUp.png" />
           </Button>
           <Button x:Name="FindNext" Classes="find-icon" Click="FindNextClicked" IsEnabled="False"
-                  ToolTip.Tip="Next match (Enter)" AutomationProperties.Name="Next match">
+                  ToolTip.Tip="{DynamicResource Ui.NextMatchEnter}" AutomationProperties.Name="{DynamicResource Ui.NextMatch}">
             <Image Source="/Assets/FindReplace/arrowDown.png" />
           </Button>
-          <Button Classes="find-icon" Click="FindCloseClicked" ToolTip.Tip="Close (Escape)" AutomationProperties.Name="Close Find and Replace">
+          <Button Classes="find-icon" Click="FindCloseClicked" ToolTip.Tip="{DynamicResource Ui.CloseEscape}" AutomationProperties.Name="{DynamicResource Ui.CloseFindAndReplace}">
             <Image Source="/Assets/close.png" />
           </Button>
         </StackPanel>
         <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ReplacementRow"
               ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
-          <TextBox x:Name="ReplacementText" PlaceholderText="Replace with" AutomationProperties.Name="Replacement text"
+          <TextBox x:Name="ReplacementText" PlaceholderText="{DynamicResource Ui.ReplaceWith}" AutomationProperties.Name="{DynamicResource Ui.ReplacementText}"
                    AutomationProperties.AutomationId="replace-with" />
           <ToggleButton Grid.Column="1" x:Name="PreserveCase" Content="AB"
-                        ToolTip.Tip="Preserve capitalization" AutomationProperties.Name="Preserve capitalization" />
-          <Button Grid.Column="2" x:Name="ReplaceCurrent" Content="Replace one" Click="ReplaceCurrentClicked" IsEnabled="False" />
-          <Button Grid.Column="3" x:Name="ReplaceAll" Content="Replace all" Click="ReplaceAllClicked" IsEnabled="False" />
+                        ToolTip.Tip="{DynamicResource Ui.PreserveCapitalization}" AutomationProperties.Name="{DynamicResource Ui.PreserveCapitalization}" />
+          <Button Grid.Column="2" x:Name="ReplaceCurrent" Content="{DynamicResource Ui.ReplaceOne}" Click="ReplaceCurrentClicked" IsEnabled="False" />
+          <Button Grid.Column="3" x:Name="ReplaceAll" Content="{DynamicResource Ui.ReplaceAll}" Click="ReplaceAllClicked" IsEnabled="False" />
         </Grid>
         <TextBlock Grid.Row="2" Grid.ColumnSpan="3" x:Name="FindMessage" TextWrapping="Wrap"
                    Foreground="{DynamicResource MutedBrush}" IsVisible="False" />
@@ -168,9 +169,9 @@
     <Grid Grid.Row="4" ColumnDefinitions="320,9,*" Margin="12,10,12,0">
       <Grid RowDefinitions="36,*">
         <Grid ColumnDefinitions="*,36" Margin="0,0,0,7">
-          <TextBox x:Name="Search" PlaceholderText="Search" ToolTip.Tip="Literal search. Case-sensitive; spaces are significant." TextChanged="SearchChanged" KeyDown="SearchKeyDown" AutomationProperties.AutomationId="search-records" />
+          <TextBox x:Name="Search" PlaceholderText="{DynamicResource Ui.Search}" ToolTip.Tip="{DynamicResource Ui.LiteralSearchCaseSensitiveSpacesAreSignificant}" TextChanged="SearchChanged" KeyDown="SearchKeyDown" AutomationProperties.AutomationId="search-records" />
           <Button Grid.Column="1" x:Name="RootAdd" HorizontalAlignment="Stretch" Padding="0" Margin="5,0,0,0" Click="AddRootClicked"
-                  ToolTip.Tip="Add root entry" AutomationProperties.AutomationId="add-root" AutomationProperties.Name="Add root entry">
+                  ToolTip.Tip="{DynamicResource Ui.AddRootEntry}" AutomationProperties.AutomationId="add-root" AutomationProperties.Name="{DynamicResource Ui.AddRootEntry}">
             <Image Source="/Assets/add.png" Width="16" Height="16" />
           </Button>
         </Grid>
@@ -179,12 +180,12 @@
                  SelectionChanged="RecordChanged" KeyDown="TreeKeyDown" PointerPressed="RecordPointerPressed" AutomationProperties.AutomationId="records">
           <ListBox.ContextMenu>
             <ContextMenu Opening="RecordMenuOpening">
-              <MenuItem x:Name="AddContext" Header="Add entry" AutomationProperties.AutomationId="add-entry-context">
-                <MenuItem x:Name="AddChildAction" Header="As child" Click="AddChildClicked" AutomationProperties.AutomationId="add-child-context" />
+              <MenuItem x:Name="AddContext" Header="{DynamicResource Ui.AddEntry}" AutomationProperties.AutomationId="add-entry-context">
+                <MenuItem x:Name="AddChildAction" Header="{DynamicResource Ui.AsChild}" Click="AddChildClicked" AutomationProperties.AutomationId="add-child-context" />
               </MenuItem>
-              <MenuItem x:Name="RenameRecordAction" Header="Rename" Click="RenameRecordClicked" InputGesture="F2" />
-              <MenuItem x:Name="DuplicateRecordAction" Header="Duplicate" Click="DuplicateClicked" />
-              <MenuItem x:Name="DeleteRecordsAction" Header="Remove selected" Click="DeleteClicked" AutomationProperties.AutomationId="remove-records" />
+              <MenuItem x:Name="RenameRecordAction" Header="{DynamicResource Ui.Rename}" Click="RenameRecordClicked" InputGesture="F2" />
+              <MenuItem x:Name="DuplicateRecordAction" Header="{DynamicResource Ui.Duplicate}" Click="DuplicateClicked" />
+              <MenuItem x:Name="DeleteRecordsAction" Header="{DynamicResource Ui.RemoveSelected}" Click="DeleteClicked" AutomationProperties.AutomationId="remove-records" />
             </ContextMenu>
           </ListBox.ContextMenu>
           <ListBox.ItemTemplate>
@@ -195,7 +196,7 @@
                 <TextBlock Grid.Column="1" Inlines="{Binding HeadingParts}" Opacity="{Binding HeadingOpacity}" IsVisible="{Binding !IsRenaming}"
                            AutomationProperties.Name="{Binding SearchDescription}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <TextBox Grid.Column="1" IsVisible="{Binding IsRenaming}" Classes="entry-rename"
-                         AutomationProperties.Name="Entry name" AutomationProperties.AutomationId="entry-rename"
+                         AutomationProperties.Name="{DynamicResource Ui.EntryName}" AutomationProperties.AutomationId="entry-rename"
                          KeyDown="RenameRecordKeyDown" LostFocus="RenameRecordLostFocus" />
               </Grid>
             </DataTemplate>
@@ -206,14 +207,14 @@
       <Grid x:Name="FieldPanel" Grid.Column="2" RowDefinitions="31,26,*" Margin="7,0,0,0">
         <Grid ColumnDefinitions="*,Auto">
           <Button Grid.Column="1" x:Name="AddValue" Click="AddValueClicked"
-                  AutomationProperties.AutomationId="add-value" AutomationProperties.Name="Add value" ToolTip.Tip="Add value">
+                  AutomationProperties.AutomationId="add-value" AutomationProperties.Name="{DynamicResource Ui.AddValue}" ToolTip.Tip="{DynamicResource Ui.AddValue}">
             <Image Source="/Assets/add.png" Width="16" Height="16" />
           </Button>
         </Grid>
         <Grid Grid.Row="1" x:Name="FieldHeader" ColumnDefinitions="100,220,*" Margin="0,5,17,0">
-          <TextBlock x:Name="TypeHeader" Text="Type" Foreground="{DynamicResource MutedBrush}" />
-          <TextBlock Grid.Column="1" Text="Name" Foreground="{DynamicResource MutedBrush}" Margin="6,0" />
-          <TextBlock Grid.Column="2" Text="Value" Foreground="{DynamicResource MutedBrush}" Margin="6,0" />
+          <TextBlock x:Name="TypeHeader" Text="{DynamicResource Ui.Type}" Foreground="{DynamicResource MutedBrush}" />
+          <TextBlock Grid.Column="1" Text="{DynamicResource Ui.Name}" Foreground="{DynamicResource MutedBrush}" Margin="6,0" />
+          <TextBlock Grid.Column="2" Text="{DynamicResource Ui.Value}" Foreground="{DynamicResource MutedBrush}" Margin="6,0" />
         </Grid>
         <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible">
           <ItemsControl x:Name="Fields" AutomationProperties.AutomationId="fields">
@@ -221,10 +222,14 @@
               <DataTemplate x:DataType="local:FieldEdit">
                 <Grid Margin="0,0,0,5" MinHeight="29">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding TypeWidth}" /><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <Grid.ContextMenu><ContextMenu><MenuItem Header="Restore value" Click="RestoreFieldClicked" /><MenuItem Header="Toggle null string" IsEnabled="{Binding IsString}" Click="NullFieldClicked" /><MenuItem Header="Remove value" IsEnabled="{Binding CanRemove}" Click="RemoveValueClicked" /></ContextMenu></Grid.ContextMenu>
-                  <ComboBox Margin="0,0,6,0" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind,Mode=TwoWay}" IsVisible="{Binding CanChangeKind}" AutomationProperties.Name="Value type" />
-                  <TextBox Grid.Column="1" Margin="6,0" Text="{Binding Label,Mode=TwoWay}" IsEnabled="{Binding CanEditLabel}" LostFocus="FieldNameLostFocus" ToolTip.Tip="Field names are saved automatically" AutomationProperties.Name="Field name" />
-                  <TextBox Grid.Column="2" Margin="6,0,0,0" Text="{Binding Text,Mode=TwoWay}" Classes="field-value" Classes.search-match="{Binding IsSearchMatch}" AutomationProperties.Name="{Binding ValueDescription}" IsEnabled="{Binding CanEdit}" AcceptsReturn="{Binding IsString}"
+                  <Grid.ContextMenu><ContextMenu><MenuItem Click="PreviewFieldClicked" IsVisible="{Binding IsString}" Loaded="PreviewMenuLoaded" /><MenuItem Header="{DynamicResource Ui.RestoreValue}" Click="RestoreFieldClicked" /><MenuItem Header="{DynamicResource Ui.ToggleNullString}" IsEnabled="{Binding IsString}" Click="NullFieldClicked" /><MenuItem Header="{DynamicResource Ui.RemoveValue}" IsEnabled="{Binding CanRemove}" Click="RemoveValueClicked" /></ContextMenu></Grid.ContextMenu>
+                  <ComboBox Margin="0,0,6,0" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind,Mode=TwoWay}" IsVisible="{Binding CanChangeKind}" AutomationProperties.Name="{DynamicResource Ui.ValueType}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="x:String"><local:FieldKindLabel Kind="{Binding}" /></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBox Grid.Column="1" Margin="6,0" Text="{Binding Label,Mode=TwoWay}" IsEnabled="{Binding CanEditLabel}" LostFocus="FieldNameLostFocus" ToolTip.Tip="{DynamicResource Ui.FieldNamesAreSavedAutomatically}" AutomationProperties.Name="{DynamicResource Ui.FieldName}" />
+                  <TextBox Grid.Column="2" Margin="6,0,0,0" Text="{Binding Text,Mode=TwoWay}" Loaded="PreviewValueLoaded" Classes="field-value" Classes.search-match="{Binding IsSearchMatch}" AutomationProperties.Name="{Binding ValueDescription}" IsEnabled="{Binding CanEdit}" AcceptsReturn="{Binding IsString}"
                            MaxHeight="90" TextWrapping="NoWrap" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True" FontFamily="SF Mono,Cascadia Mono,Consolas,monospace" FontSize="12" />
                 </Grid>
               </DataTemplate>
