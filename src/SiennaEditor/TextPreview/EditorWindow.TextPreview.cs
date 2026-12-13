@@ -94,6 +94,7 @@ public sealed partial class EditorWindow
             textPreview.Activate();
             return textPreview;
         }
+        string initialSpeaker = dumpSettings.Speaker ?? Translate("Ui.PreviewExampleSpeaker");
         var preview = new TextPreviewWindow(dumpSettings.RenderFps)
         {
             RequestedThemeVariant = ActualThemeVariant,
@@ -101,7 +102,7 @@ public sealed partial class EditorWindow
             Foreground = Foreground,
             FontFamily = FontFamily,
             FontSize = FontSize,
-            Speaker = dumpSettings.Speaker,
+            Speaker = initialSpeaker,
             Connect = () => _ = ShowSettingsAsync(openDumps: true)
         };
         textPreview = preview;
@@ -109,7 +110,7 @@ public sealed partial class EditorWindow
         {
             textPreview = null;
             previewField = null;
-            if (preview.Speaker != dumpSettings.Speaker)
+            if (preview.Speaker != initialSpeaker)
                 SavePreviewPreferences(dumpSettings with { Speaker = preview.Speaker });
         };
         preview.SetSource(field is null, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings);

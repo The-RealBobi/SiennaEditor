@@ -287,15 +287,16 @@ internal sealed class ChroniclePreviewCanvas : Control
         // The name is above the first dialogue row, including its reading.
         DrawRegion(0, 0, FrameWidth, TextY - 25);
         double y = TextY;
+        bool hasRuby = revealScale != ScaleX;
+        const double readingLead = 18 + ChronicleTextEffects.RubyLift;
         foreach (var line in layout.Lines)
         {
-            if (y - 25 >= PanelHeight) break;
+            if (y - readingLead >= PanelHeight) break;
             double rubyEdge = RevealEdge(line.Readings, ChronicleFont.RubyScale);
             double textEdge = RevealEdge(line.Glyphs, 1);
-            bool hasRuby = revealScale != ScaleX;
             double split = hasRuby ? y + 6 : y;
-            DrawRegion(0, y - 13, rubyEdge, split);
-            DrawRegion(0, split, textEdge, y + LineStep - (hasRuby ? 13 : 0));
+            DrawRegion(0, y - readingLead, rubyEdge, split);
+            DrawRegion(0, split, textEdge, y + LineStep - (hasRuby ? readingLead : 0));
             y += LineStep;
         }
 

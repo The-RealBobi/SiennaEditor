@@ -10,7 +10,7 @@ internal sealed record PreviewDumpSettings(params string[] Folders)
     internal const int MaximumRenderFps = 240;
     public int RenderFps { get; init; } = DefaultRenderFps;
     public bool AlwaysOnTop { get; init; }
-    public string Speaker { get; init; } = "";
+    public string? Speaker { get; init; }
 
     private static string SettingsFile => Environment.GetEnvironmentVariable("SIENNA_TEXT_PREVIEW_SETTINGS")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SiennaEditor", "dumps.json");
@@ -27,8 +27,8 @@ internal sealed record PreviewDumpSettings(params string[] Folders)
                 rate.TryGetInt32(out int parsed) && parsed is >= MinimumRenderFps and <= MaximumRenderFps
                 ? parsed : DefaultRenderFps;
             bool alwaysOnTop = root.TryGetProperty(nameof(AlwaysOnTop), out var top) && top.ValueKind == JsonValueKind.True;
-            string speaker = root.TryGetProperty(nameof(Speaker), out var savedSpeaker) && savedSpeaker.ValueKind == JsonValueKind.String
-                ? savedSpeaker.GetString() ?? "" : "";
+            string? speaker = root.TryGetProperty(nameof(Speaker), out var savedSpeaker) && savedSpeaker.ValueKind == JsonValueKind.String
+                ? savedSpeaker.GetString() : null;
             if (root.TryGetProperty(nameof(Folders), out var folders))
                 return new(folders.Deserialize<string[]>() ?? []) { RenderFps = fps, AlwaysOnTop = alwaysOnTop, Speaker = speaker };
             string[] legacy = new[] { "Dump", "Steam" }.Select(key =>

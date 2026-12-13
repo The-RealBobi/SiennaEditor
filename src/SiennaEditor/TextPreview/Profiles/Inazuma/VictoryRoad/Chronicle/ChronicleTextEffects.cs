@@ -105,8 +105,10 @@ internal sealed class ChronicleTextEffects : IDisposable
         }
     }
 
+    internal const double RubyLift = 5;
+
     private double RubyTop(double top, double scaleY) =>
-        rubyCellHeight == 0 ? top : top - (rubyCellHeight - 10) * scaleY * ChronicleFont.RubyScale;
+        rubyCellHeight == 0 ? top : top - (rubyCellHeight - 10) * scaleY * ChronicleFont.RubyScale - RubyLift;
 
     private void DrawGlyph(ChronicleGlyph glyph, double left, double top, double scaleX, double scaleY, int height)
     {
