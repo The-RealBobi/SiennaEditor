@@ -14,7 +14,12 @@ namespace SiennaEditor;
 
 public sealed partial class EditorWindow
 {
-    private async void OneForAllClicked(object? sender, RoutedEventArgs args)
+    private async void OneForAllClicked(object? sender, RoutedEventArgs args) => await OpenOneForAllAsync();
+
+    internal Task OpenAssociatedPathAsync(string path) =>
+        DocumentFiles.IsBatchPath(path) ? OpenOneForAllAsync(path) : OpenPathAsync(path);
+
+    private async Task OpenOneForAllAsync(string? batchPath = null)
     {
         if (busy) return;
         try { ApplyFields(); }
@@ -26,7 +31,7 @@ public sealed partial class EditorWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground, FontFamily = FontFamily
         };
         AutomationProperties.SetAutomationId(dialog, "oneforall");
-        var pickerType = new FilePickerFileType(Translate("Ui.BatchCFGFiles")) { Patterns = ["*.batchcfg"] };
+        var pickerType = new FilePickerFileType(Translate("Ui.BatchCFGFiles")) { Patterns = ["*" + DocumentFiles.BatchExtension] };
         var sourceList = new StackPanel { Spacing = 5 };
         using var closeIconStream = AssetLoader.Open(new Uri("avares://Sienna Editor/Assets/close.png"));
         using var closeIcon = new Bitmap(closeIconStream);
@@ -142,11 +147,16 @@ public sealed partial class EditorWindow
         void SetBatchFile(IReadOnlyList<IStorageItem> selection)
         {
             if (selection.Count != 1 || selection[0] is not IStorageFile file
-                || !file.Name.EndsWith(".batchcfg", StringComparison.OrdinalIgnoreCase) || file.TryGetLocalPath() is not string path)
+                || !DocumentFiles.IsBatchPath(file.Name) || file.TryGetLocalPath() is not string path)
             {
                 status.Text = Translate("Ui.ChooseOneLocalBatchcfgFile");
                 return;
             }
+            SetBatchPath(path);
+        }
+
+        void SetBatchPath(string path)
+        {
             batchFile.Text = Path.GetFullPath(path);
             UpdateActions();
             status.Text = "";
@@ -321,6 +331,11 @@ public sealed partial class EditorWindow
         close.Click += (_, _) => { if (cancellation is null) dialog.Close(); else cancellation.Cancel(); };
         dialog.Closing += (_, e) => { if (cancellation is not null) { cancellation.Cancel(); e.Cancel = true; } };
         AddOpen();
+        if (batchPath is not null)
+        {
+            SetBatchPath(batchPath);
+            tabs.SelectedIndex = 1;
+        }
         await dialog.ShowDialog(this);
     }
 

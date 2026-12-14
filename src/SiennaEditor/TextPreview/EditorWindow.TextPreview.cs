@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using CFGBINManager;
 
 
 using SiennaEditor.TextPreview.Profiles.Inazuma.VictoryRoad.Chronicle;
@@ -15,7 +16,10 @@ public sealed partial class EditorWindow
 {
     private PreviewDumpSettings dumpSettings = PreviewDumpSettings.Read();
     private TextPreviewWindow? textPreview;
-    private FieldEdit? previewField;
+    private PreviewFieldTarget? previewField;
+
+    private sealed record PreviewFieldTarget(EditorSession Session, CfgDocument Document, CfgRow Row,
+        int RootIndex, IReadOnlyList<int> Path);
     private string previewFont = "font_def";
 
     private void TextPreviewClicked(object? sender, RoutedEventArgs args) => OpenTextPreview(null);
@@ -86,25 +90,29 @@ public sealed partial class EditorWindow
 
     private TextPreviewWindow OpenTextPreview(FieldEdit? field)
     {
-        previewField = field;
+        bool sameField = field is not null && ReferenceEquals(FindPreviewField(), field);
+        if (!sameField)
+            previewField = field is not null && current is { } choice && document is { } original && editors.Contains(field)
+                ? new(active, original, choice.Row, field.RootIndex, field.Path)
+                : null;
+        bool fieldMode = previewField is not null;
         previewFont = field is null ? "font_def" : ChronicleProfile.FontForPath(active.SourcePath);
         if (textPreview is not null)
         {
-            textPreview.SetSource(field is null, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings);
+            textPreview.SetSource(!fieldMode, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings, newField: !sameField);
             textPreview.Activate();
             return textPreview;
         }
         string initialSpeaker = dumpSettings.Speaker ?? Translate("Ui.PreviewExampleSpeaker");
         var preview = new TextPreviewWindow(dumpSettings.RenderFps)
         {
-            RequestedThemeVariant = ActualThemeVariant,
-            Background = Background,
-            Foreground = Foreground,
             FontFamily = FontFamily,
             FontSize = FontSize,
             Speaker = initialSpeaker,
+            SaveField = SavePreviewFieldAsync,
             Connect = () => _ = ShowSettingsAsync(openDumps: true)
         };
+        UiPalette.BindWindow(preview);
         textPreview = preview;
         preview.Closed += (_, _) =>
         {
@@ -113,7 +121,7 @@ public sealed partial class EditorWindow
             if (preview.Speaker != initialSpeaker)
                 SavePreviewPreferences(dumpSettings with { Speaker = preview.Speaker });
         };
-        preview.SetSource(field is null, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings);
+        preview.SetSource(!fieldMode, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings, newField: fieldMode);
         preview.Show(this);
         return preview;
     }
@@ -135,11 +143,56 @@ public sealed partial class EditorWindow
         }
     }
 
+    private FieldEdit? FindPreviewField() =>
+        previewField is { } target && ReferenceEquals(target.Session, active) && ReferenceEquals(target.Document, document)
+        && ReferenceEquals(target.Row, current?.Row)
+            ? editors.FirstOrDefault(field => field.RootIndex == target.RootIndex && field.Path.SequenceEqual(target.Path))
+            : null;
+
     private void RefreshTextPreview()
     {
-        if (textPreview is null || previewField is null || !editors.Contains(previewField)) return;
-        textPreview.UpdateField(previewField is { IsString: true, IsNull: false } field ? field.Text : null);
+        if (FindPreviewField() is { IsString: true } field)
+            textPreview?.UpdateField(field.IsNull ? null : field.Text);
     }
+
+    private Task<bool> SavePreviewFieldAsync(string text) => RunAsync(Translate("Ui.Save"), () =>
+    {
+        if (previewField is not { } target || !sessions.Contains(target.Session) || !ReferenceEquals(target.Document, target.Session.Document))
+            throw new InvalidOperationException(Translate("Ui.PreviewFieldUnavailable"));
+        if (text.Contains('\0'))
+            throw new ArgumentException(Translate("Ui.StringsCannotContainANULCharacter"));
+
+        if (!ReferenceEquals(target.Session, active))
+            ActivateSession(target.Session);
+        if (!ReferenceEquals(target.Row, current?.Row))
+        {
+            ApplyFields();
+            int ordinal = allRecords.FindIndex(record => ReferenceEquals(record.Row, target.Row));
+            if (ordinal >= 0) FocusOrdinal(allRecords[ordinal].Ordinal);
+        }
+        if (FindPreviewField() is not { IsString: true } field)
+            throw new InvalidOperationException(Translate("Ui.PreviewFieldUnavailable"));
+
+        string prior = field.Text;
+        bool wasNull = field.IsNull;
+        try
+        {
+            field.Text = text;
+            field.IsNull = false;
+            ApplyFields();
+        }
+        catch
+        {
+            if (editors.Contains(field))
+            {
+                field.Text = prior;
+                field.IsNull = wasNull;
+            }
+            throw;
+        }
+
+        return Task.CompletedTask;
+    });
 
     private Control BuildTextPreviewTab()
     {
@@ -232,8 +285,7 @@ public sealed partial class EditorWindow
                 next = dumpSettings with { Folders = next.Folders };
                 next.Save();
                 dumpSettings = next;
-                if (textPreview is { } preview)
-                    preview.SetSource(previewField is null, previewField is { IsNull: false } field ? field.Text : null, previewFont, dumpSettings);
+                textPreview?.UpdateResources(dumpSettings);
                 if (textPreview?.IsVisible == true) dialog.Close();
             }
             catch (OperationCanceledException) when (closeToken.IsCancellationRequested) { }

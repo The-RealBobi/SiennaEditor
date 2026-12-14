@@ -2,6 +2,8 @@ using System.Runtime.Loader;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace SiennaEditor;
 
@@ -39,6 +41,11 @@ public sealed class App : Application
         Name = "Sienna Editor";
         UiText.InstallResources(this);
         Styles.Add(new FluentTheme());
+        Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude((Uri?)null)
+        {
+            Source = new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")
+        });
+        UiPalette.Initialize(this);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -47,8 +54,48 @@ public sealed class App : Application
         {
             var window = new EditorWindow();
             desktop.MainWindow = window;
-            if (desktop.Args is [var path, ..])
-                window.Opened += async (_, _) => await window.OpenPathAsync(path);
+            var pending = new Queue<string>(desktop.Args ?? []);
+            var lifetime = this.TryGetFeature<IActivatableLifetime>();
+            bool opened = false, opening = false;
+            if (lifetime is not null) lifetime.Activated += FileActivated;
+            window.BecameIdle += Drain;
+            window.Opened += (_, _) =>
+            {
+                opened = true;
+                Drain();
+            };
+            window.Closed += (_, _) =>
+            {
+                opened = false;
+                window.BecameIdle -= Drain;
+                if (lifetime is not null) lifetime.Activated -= FileActivated;
+            };
+
+            void FileActivated(object? sender, ActivatedEventArgs args)
+            {
+                if (args is not FileActivatedEventArgs files) return;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    foreach (var file in files.Files)
+                        if (file.TryGetLocalPath() is { } path && !pending.Contains(path)) pending.Enqueue(path);
+                    Drain();
+                });
+            }
+
+            async void Drain()
+            {
+                if (!opened || opening || window.IsBusy) return;
+                opening = true;
+                try
+                {
+                    while (opened && !window.IsBusy && pending.TryDequeue(out string? path))
+                        await window.OpenAssociatedPathAsync(path);
+                }
+                finally
+                {
+                    opening = false;
+                }
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

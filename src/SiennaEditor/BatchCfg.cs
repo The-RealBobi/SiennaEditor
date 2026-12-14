@@ -29,12 +29,22 @@ internal static class BatchCfg
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var catalogs = new Dictionary<StructureCatalog, int>(ReferenceEqualityComparer.Instance);
         var declarations = new Dictionary<(string? Profile, string Text), int>();
+        var files = new List<(BatchDocumentEntry Entry, string Text)>(entries.Count);
         foreach (var entry in entries)
+        {
+            token.ThrowIfCancellationRequested();
+            files.Add((entry, CfgTextCodec.WriteReadable(entry.Document)));
+        }
+
+        var reduced = files.ToLookup(file => file.Entry.Document.Catalog, ReferenceEqualityComparer.Instance);
+        foreach (var (entry, cfg) in files)
         {
             token.ThrowIfCancellationRequested();
             if (!catalogs.TryGetValue(entry.Document.Catalog, out int catalogIndex))
             {
-                var key = (Profile: entry.Document.Catalog.ProfileName, Text: entry.Document.Catalog.ToText());
+                var catalog = entry.Document.Catalog;
+                var group = reduced[catalog].Select(file => (file.Entry.Document, file.Text)).ToArray();
+                var key = (Profile: catalog.ProfileName, Text: BatchCatalog.Compact(catalog, group, token));
                 if (!declarations.TryGetValue(key, out catalogIndex))
                 {
                     catalogIndex = declarations.Count;
@@ -52,7 +62,6 @@ internal static class BatchCfg
             string stem = requested[..(requested.Length - extension.Length)];
             for (int i = 2; OutputNames(name).Any(usedNames.Contains); i++) name = $"{stem}-{i}{extension}";
             usedNames.UnionWith(OutputNames(name));
-            string cfg = CfgTextCodec.WriteReadable(entry.Document);
             output.Append("\nfile ").Append(JsonSerializer.Serialize(new FileHeader(name, catalogIndex) { BaselineSha256 = Fingerprint(CfgTextCodec.Read(cfg, entry.Document.Catalog)) }, HeaderJson)).Append('\n')
                 .Append(cfg.TrimEnd('\r', '\n')).Append("\nendfile\n");
         }

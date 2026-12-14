@@ -1,19 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:SiennaEditor" x:Class="SiennaEditor.EditorWindow"
         Icon="/Assets/app.png" Title="Sienna Editor" Width="1180" Height="740" MinWidth="860" MinHeight="540"
-        Background="{DynamicResource CanvasBrush}" Foreground="#E3E8ED" FontSize="13"
-        FontFamily="Segoe UI,Helvetica Neue,Arial" RequestedThemeVariant="Dark"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}" FontSize="13"
+        FontFamily="Segoe UI,Helvetica Neue,Arial"
         DragDrop.AllowDrop="True" DragDrop.DragOver="FileDragOver" DragDrop.Drop="FileDrop">
-  <Window.Resources>
-    <SolidColorBrush x:Key="CanvasBrush">#191D22</SolidColorBrush>
-    <SolidColorBrush x:Key="PanelBrush">#242A32</SolidColorBrush>
-    <SolidColorBrush x:Key="ActionBrush">#35434C</SolidColorBrush>
-    <SolidColorBrush x:Key="ValueBrush">#20262D</SolidColorBrush>
-    <SolidColorBrush x:Key="SelectedBrush">#2C5552</SolidColorBrush>
-    <SolidColorBrush x:Key="LineBrush">#39414B</SolidColorBrush>
-    <SolidColorBrush x:Key="MutedBrush">#A4AFBB</SolidColorBrush>
-    <SolidColorBrush x:Key="SearchMatchBrush">#E7C55B</SolidColorBrush>
-  </Window.Resources>
   <Window.Styles>
     <Style Selector="TextBox.field-value /template/ ScrollViewer /template/ ScrollBar:horizontal">
       <Setter Property="HideDelay" Value="0:0:0.25" />
@@ -44,7 +34,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector=":is(Button).find-icon > Image">
+    <Style Selector=":is(Button).find-icon > Rectangle">
       <Setter Property="Width" Value="18" />
       <Setter Property="Height" Value="18" />
     </Style>
@@ -52,8 +42,8 @@
       <Setter Property="MinHeight" Value="25" /><Setter Property="Padding" Value="5,2" /><Setter Property="CornerRadius" Value="3" />
     </Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource SelectedBrush}" /></Style>
-    <Style Selector="ListBoxItem.drop-sibling"><Setter Property="BorderBrush" Value="#69B8AE" /><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
-    <Style Selector="ListBoxItem.drop-child"><Setter Property="BorderBrush" Value="#69B8AE" /><Setter Property="BorderThickness" Value="2,0,0,2" /></Style>
+    <Style Selector="ListBoxItem.drop-sibling"><Setter Property="BorderBrush" Value="{DynamicResource DropBrush}" /><Setter Property="BorderThickness" Value="0,0,0,2" /></Style>
+    <Style Selector="ListBoxItem.drop-child"><Setter Property="BorderBrush" Value="{DynamicResource DropBrush}" /><Setter Property="BorderThickness" Value="2,0,0,2" /></Style>
     <Style Selector="MenuItem"><Setter Property="Padding" Value="10,3" /></Style>
   </Window.Styles>
   <Grid x:Name="Workspace" RowDefinitions="25,46,34,Auto,*,24">
@@ -92,11 +82,11 @@
     <Border x:Name="FileActions" Grid.Row="1" Background="{DynamicResource PanelBrush}" Padding="12,7">
       <Grid ColumnDefinitions="Auto,Auto,*">
         <Button Click="OpenClicked" Margin="0,0,8,0" AutomationProperties.AutomationId="open-file" AutomationProperties.Name="{DynamicResource Ui.Open}" ToolTip.Tip="{DynamicResource Ui.Open}">
-          <Image Source="/Assets/open.png" Width="16" Height="16" />
+          <Rectangle Fill="{DynamicResource TextBrush}" Width="16" Height="16"><Rectangle.OpacityMask><ImageBrush Source="/Assets/open.png" /></Rectangle.OpacityMask></Rectangle>
         </Button>
         <Button Grid.Column="1" Click="SaveClicked" Margin="0,0,6,0" Background="{DynamicResource SelectedBrush}"
                 AutomationProperties.AutomationId="save-file" AutomationProperties.Name="{DynamicResource Ui.Save}" ToolTip.Tip="{DynamicResource Ui.Save}">
-          <Image Source="/Assets/save.png" Width="16" Height="16" />
+          <Rectangle Fill="{DynamicResource TextBrush}" Width="16" Height="16"><Rectangle.OpacityMask><ImageBrush Source="/Assets/save.png" /></Rectangle.OpacityMask></Rectangle>
         </Button>
       </Grid>
     </Border>
@@ -114,7 +104,7 @@
             <TextBlock Text="{Binding Title}" MaxWidth="290" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <Button Width="20" MinHeight="22" Padding="0" Background="Transparent" Click="CloseTabClicked"
                     AutomationProperties.Name="{DynamicResource Ui.CloseFile}" ToolTip.Tip="{DynamicResource Ui.CloseTab}">
-              <Image Source="/Assets/close.png" Width="12" Height="12" />
+              <Rectangle Fill="{DynamicResource TextBrush}" Width="12" Height="12"><Rectangle.OpacityMask><ImageBrush Source="/Assets/close.png" /></Rectangle.OpacityMask></Rectangle>
             </Button>
           </StackPanel>
         </DataTemplate>
@@ -130,27 +120,27 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <ToggleButton x:Name="MatchCase" Classes="find-icon" IsChecked="True" IsCheckedChanged="FindOptionChanged"
                         ToolTip.Tip="{DynamicResource Ui.MatchCase}" AutomationProperties.Name="{DynamicResource Ui.MatchCase}">
-            <Image Source="/Assets/FindReplace/matchCase.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/FindReplace/matchCase.png" /></Rectangle.OpacityMask></Rectangle>
           </ToggleButton>
           <ToggleButton x:Name="WholeWord" Classes="find-icon" IsCheckedChanged="FindOptionChanged"
                         ToolTip.Tip="{DynamicResource Ui.MatchWholeWord}" AutomationProperties.Name="{DynamicResource Ui.MatchWholeWord}">
-            <Image Source="/Assets/FindReplace/matchWord.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/FindReplace/matchWord.png" /></Rectangle.OpacityMask></Rectangle>
           </ToggleButton>
           <ToggleButton x:Name="UseRegex" Classes="find-icon" IsCheckedChanged="FindOptionChanged"
                         ToolTip.Tip="{DynamicResource Ui.UseRegularExpression}" AutomationProperties.Name="{DynamicResource Ui.UseRegularExpression}">
-            <Image Source="/Assets/FindReplace/regularExpression.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/FindReplace/regularExpression.png" /></Rectangle.OpacityMask></Rectangle>
           </ToggleButton>
           <TextBlock x:Name="FindCount" MinWidth="48" VerticalAlignment="Center" AutomationProperties.AutomationId="find-count" />
           <Button x:Name="FindPrevious" Classes="find-icon" Click="FindPreviousClicked" IsEnabled="False"
                   ToolTip.Tip="{DynamicResource Ui.PreviousMatchShiftEnter}" AutomationProperties.Name="{DynamicResource Ui.PreviousMatch}">
-            <Image Source="/Assets/FindReplace/arrowUp.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/FindReplace/arrowUp.png" /></Rectangle.OpacityMask></Rectangle>
           </Button>
           <Button x:Name="FindNext" Classes="find-icon" Click="FindNextClicked" IsEnabled="False"
                   ToolTip.Tip="{DynamicResource Ui.NextMatchEnter}" AutomationProperties.Name="{DynamicResource Ui.NextMatch}">
-            <Image Source="/Assets/FindReplace/arrowDown.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/FindReplace/arrowDown.png" /></Rectangle.OpacityMask></Rectangle>
           </Button>
           <Button Classes="find-icon" Click="FindCloseClicked" ToolTip.Tip="{DynamicResource Ui.CloseEscape}" AutomationProperties.Name="{DynamicResource Ui.CloseFindAndReplace}">
-            <Image Source="/Assets/close.png" />
+            <Rectangle Fill="{DynamicResource TextBrush}"><Rectangle.OpacityMask><ImageBrush Source="/Assets/close.png" /></Rectangle.OpacityMask></Rectangle>
           </Button>
         </StackPanel>
         <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ReplacementRow"
@@ -172,7 +162,7 @@
           <TextBox x:Name="Search" PlaceholderText="{DynamicResource Ui.Search}" ToolTip.Tip="{DynamicResource Ui.LiteralSearchCaseSensitiveSpacesAreSignificant}" TextChanged="SearchChanged" KeyDown="SearchKeyDown" AutomationProperties.AutomationId="search-records" />
           <Button Grid.Column="1" x:Name="RootAdd" HorizontalAlignment="Stretch" Padding="0" Margin="5,0,0,0" Click="AddRootClicked"
                   ToolTip.Tip="{DynamicResource Ui.AddRootEntry}" AutomationProperties.AutomationId="add-root" AutomationProperties.Name="{DynamicResource Ui.AddRootEntry}">
-            <Image Source="/Assets/add.png" Width="16" Height="16" />
+            <Rectangle Fill="{DynamicResource TextBrush}" Width="16" Height="16"><Rectangle.OpacityMask><ImageBrush Source="/Assets/add.png" /></Rectangle.OpacityMask></Rectangle>
           </Button>
         </Grid>
         <ListBox Grid.Row="1" x:Name="Records" Background="{DynamicResource ValueBrush}" BorderThickness="0"
@@ -208,7 +198,7 @@
         <Grid ColumnDefinitions="*,Auto">
           <Button Grid.Column="1" x:Name="AddValue" Click="AddValueClicked"
                   AutomationProperties.AutomationId="add-value" AutomationProperties.Name="{DynamicResource Ui.AddValue}" ToolTip.Tip="{DynamicResource Ui.AddValue}">
-            <Image Source="/Assets/add.png" Width="16" Height="16" />
+            <Rectangle Fill="{DynamicResource TextBrush}" Width="16" Height="16"><Rectangle.OpacityMask><ImageBrush Source="/Assets/add.png" /></Rectangle.OpacityMask></Rectangle>
           </Button>
         </Grid>
         <Grid Grid.Row="1" x:Name="FieldHeader" ColumnDefinitions="100,220,*" Margin="0,5,17,0">

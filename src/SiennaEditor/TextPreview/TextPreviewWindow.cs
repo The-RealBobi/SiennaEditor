@@ -19,7 +19,8 @@ internal sealed class TextPreviewWindow : Window
     private readonly TextBox speaker = new();
     private readonly TextBox input = new() { AcceptsReturn = true, MinHeight = 96, MaxHeight = 144, TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox profiles = new() { SelectedIndex = 0 };
-    private readonly Button animate = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Button animate = new();
+    private readonly Button save = new() { IsVisible = false };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly Stopwatch elapsed = new();
     private readonly Stopwatch backgroundTime = new();
@@ -31,6 +32,8 @@ internal sealed class TextPreviewWindow : Window
     private ChronicleLayout? bodyLayout;
     private ChronicleLine? nameLayout;
     private string? fieldText;
+    private string freeTextDraft = "";
+    private string documentFont = "font_def";
     private string font = "font_def";
     private int visibleUnits;
     private double widthRate;
@@ -46,6 +49,7 @@ internal sealed class TextPreviewWindow : Window
     private bool isFreeText = true;
     private PreviewDumpSettings? requested;
     internal Action? Connect { get; set; }
+    internal Func<string, Task<bool>>? SaveField { get; set; }
     internal Task Loading { get; private set; } = Task.CompletedTask;
     internal bool IsReady => assets is not null;
     internal string Speaker { get => speaker.Text ?? ""; set => speaker.Text = value; }
@@ -68,7 +72,22 @@ internal sealed class TextPreviewWindow : Window
         BindText(animate, ContentControl.ContentProperty, "Ui.TypewriteText");
 
         animate.Click += (_, _) => StartAnimation();
-        input.TextChanged += (_, _) => { if (isFreeText) UpdateText(); };
+        BindText(save, ContentControl.ContentProperty, "Ui.Save");
+        save.Click += async (_, _) =>
+        {
+            if (SaveField is not { } saveValue) return;
+            save.IsEnabled = false;
+            try
+            {
+                if (!await saveValue(input.Text ?? "")) SetStatus("Ui.CouldNotSavePreviewField");
+                else Relayout();
+            }
+            finally
+            {
+                save.IsEnabled = true;
+            }
+        };
+        input.TextChanged += (_, _) => UpdateText();
         speaker.TextChanged += (_, _) => UpdateText();
         timer.Tick += (_, _) => RenderFrame();
         PropertyChanged += (_, change) =>
@@ -109,47 +128,70 @@ internal sealed class TextPreviewWindow : Window
             desktop.Windows.Any(window => window.IsActive);
     }
 
-    public void SetSource(bool freeText, string? text, string fontName, PreviewDumpSettings settings)
+    public void SetSource(bool freeText, string? text, string fontName, PreviewDumpSettings settings, bool newField = false)
     {
         SetPreferences(settings);
-        bool sourceChanged = isFreeText != freeText || (!freeText && fieldText != text);
+        bool changingMode = isFreeText != freeText;
+        if (changingMode && isFreeText) freeTextDraft = input.Text ?? "";
         isFreeText = freeText;
-        fieldText = text;
-        input.IsVisible = freeText;
-        string effectiveFont = PreviewFont(fontName);
-        if (requested is null || !requested.Folders.SequenceEqual(settings.Folders) || font != effectiveFont)
+        documentFont = fontName;
+        save.IsVisible = !freeText;
+        if (freeText && changingMode)
+            input.Text = freeTextDraft;
+        else if (!freeText && (changingMode || newField))
         {
-            bool keepEditor = requested is not null && requested.Folders.SequenceEqual(settings.Folders) && Content is StackPanel panel
-                && panel.Children.Contains(canvas);
-            font = effectiveFont;
-            requested = settings;
-            Loading = ReloadAsync(settings, keepEditor);
+            fieldText = text;
+            input.Text = text ?? "";
         }
-        else if (sourceChanged)
-            Relayout();
+        else if (!freeText)
+            SyncFieldText(text);
+        RefreshFont(settings);
     }
 
-    private string PreviewFont(string documentFont) =>
-        isFreeText && (ChronicleFont.HasJapaneseReading(input.Text) || ChronicleFont.HasJapaneseReading(speaker.Text))
+    public void UpdateResources(PreviewDumpSettings settings)
+    {
+        SetPreferences(settings);
+        RefreshFont(settings);
+    }
+
+    private string EffectiveFont() =>
+        documentFont == "font_def" && (ChronicleFont.HasJapaneseReading(input.Text) || ChronicleFont.HasJapaneseReading(speaker.Text))
             ? "font_ja"
             : documentFont;
 
-    private void UpdateText()
+    private void RefreshFont(PreviewDumpSettings settings)
     {
-        if (!isFreeText || requested is null || font == PreviewFont("font_def"))
+        string effectiveFont = EffectiveFont();
+        bool sameFolders = requested is not null && requested.Folders.SequenceEqual(settings.Folders);
+        requested = settings;
+        if (sameFolders && font == effectiveFont)
         {
             Relayout();
             return;
         }
 
-        SetSource(true, null, "font_def", requested);
+        font = effectiveFont;
+        bool keepEditor = sameFolders && Content is StackPanel panel && panel.Children.Contains(canvas);
+        Loading = ReloadAsync(settings, keepEditor);
+    }
+
+    private void UpdateText()
+    {
+        if (requested is { } settings) RefreshFont(settings);
     }
 
     public void UpdateField(string? text)
     {
         if (isFreeText || fieldText == text) return;
+        SyncFieldText(text);
+        UpdateText();
+    }
+
+    private void SyncFieldText(string? text)
+    {
+        bool followsField = (input.Text ?? "") == (fieldText ?? "");
         fieldText = text;
-        Relayout();
+        if (followsField) input.Text = text ?? "";
     }
 
     private async Task ReloadAsync(PreviewDumpSettings settings, bool keepEditor)
@@ -243,10 +285,11 @@ internal sealed class TextPreviewWindow : Window
         Add(row, speaker, 3);
         Content = new StackPanel
         {
-            Margin = new Thickness(12), Spacing = 8, Background = Background,
+            Margin = new Thickness(12), Spacing = 8,
             Children =
             {
-                canvas, row, input, animate,
+                canvas, row, input,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { animate, save } },
                 status
             }
         };
@@ -262,7 +305,7 @@ internal sealed class TextPreviewWindow : Window
     {
         StopAnimation();
         if (assets is not { Font: var currentFont }) return;
-        bodyLayout = currentFont.Layout((isFreeText ? input.Text : fieldText) ?? "");
+        bodyLayout = currentFont.Layout(input.Text ?? "");
         var name = currentFont.Layout(speaker.Text ?? "", reserveRubyWidth: false);
         nameLayout = name.Lines[0];
         textLayerDirty = true;

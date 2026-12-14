@@ -23,12 +23,26 @@ internal static class DocumentFiles
         return Path.Combine(OperatingSystem.IsMacOS() && Directory.Exists(resources) ? resources : applicationDirectory, "data");
     }
 
-    public static bool IsBinaryFile(string path) => !path.EndsWith(".lua.bin", StringComparison.OrdinalIgnoreCase)
+    internal static IReadOnlyList<string> AssociatedExtensions { get; } =
+        [".cfg", ".bin", ".cfgbin", ".objbin", ".clobin", ".fxbin", ".fxbiny", ".mevbin"];
+
+    internal const string BatchExtension = ".batchcfg";
+
+    internal static bool IsBatchPath(string path) =>
+        Path.GetExtension(path).Equals(BatchExtension, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLuaBinary(string path) => path.EndsWith(".lua.bin", StringComparison.OrdinalIgnoreCase)
+        || Path.GetFileName(path).Equals("lua.bin", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsBinaryFile(string path) => !IsLuaBinary(path)
         && (Path.GetExtension(path).EndsWith("bin", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".fxbiny", StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsDocumentPath(string path) => IsBinaryFile(path)
+        || Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase);
 
     public static CfgDocument Read(string path, StructureCatalog catalog)
     {
-        if (!IsBinaryFile(path) && !Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+        if (!IsDocumentPath(path))
             throw new ArgumentException(Translate("Ui.ChooseASupportedBINOrCFGFile"));
         var document = Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase)
             ? CfgTextCodec.Read(File.ReadAllText(path, Encoding.UTF8), catalog) : BinCodec.Read(File.ReadAllBytes(path), catalog);

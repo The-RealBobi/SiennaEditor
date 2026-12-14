@@ -91,8 +91,8 @@ public sealed partial class EditorWindow
         AutomationProperties.SetName(search, Translate("Ui.SearchMergeEntriesAndValues"));
         var unresolvedOnly = new CheckBox { Content = Translate("Ui.UnresolvedConflictsOnly"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(unresolvedOnly, "merge-unresolved-only");
-        var conflictBrush = new SolidColorBrush(Color.Parse("#E7C55B"));
-        var additionBrush = new SolidColorBrush(Color.Parse("#75C998"));
+        var conflictBrush = (IBrush)Application.Current!.Resources["SearchMatchBrush"]!;
+        var additionBrush = (IBrush)Application.Current!.Resources["AdditionBrush"]!;
         var changeTree = new ListBox { SelectionMode = SelectionMode.Multiple };
         AutomationProperties.SetAutomationId(changeTree, "merge-entries");
         var detailsTitle = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 15 };

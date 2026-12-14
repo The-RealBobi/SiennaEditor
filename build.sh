@@ -13,6 +13,7 @@ dotnet publish "$root/src/SiennaEditor/SiennaEditor.csproj" -c Release -r "$rid"
   -p:TargetFrameworks=net10.0 -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false
 archive="$root/dist/Sienna Editor-$version-$rid.zip"
 if [[ "$rid" == osx-* ]]; then
+  bundle_id="com.bobi.siennaeditor"
   bundle="$output/Sienna Editor.app"
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources/data"
   cp -R "$output/data/." "$bundle/Contents/Resources/data/"
@@ -29,11 +30,40 @@ if [[ "$rid" == osx-* ]]; then
 <key>CFBundleName</key><string>Sienna Editor</string>
 <key>CFBundleDisplayName</key><string>Sienna Editor</string>
 <key>CFBundleExecutable</key><string>Sienna Editor</string>
-<key>CFBundleIdentifier</key><string>io.github.the-realbobi.siennaeditor</string>
+<key>CFBundleIdentifier</key><string>$bundle_id</string>
 <key>CFBundleIconFile</key><string>app.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleDocumentTypes</key>
+<array><dict>
+  <key>CFBundleTypeName</key><string>Level-5 CFG or BIN document</string>
+  <key>CFBundleTypeRole</key><string>Editor</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>LSItemContentTypes</key><array><string>$bundle_id.document</string></array>
+</dict><dict>
+  <key>CFBundleTypeName</key><string>Sienna Editor batchCFG</string>
+  <key>CFBundleTypeRole</key><string>Editor</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>LSItemContentTypes</key><array><string>$bundle_id.batchcfg</string></array>
+</dict></array>
+<key>UTImportedTypeDeclarations</key>
+<array><dict>
+  <key>UTTypeIdentifier</key><string>$bundle_id.document</string>
+  <key>UTTypeDescription</key><string>Level-5 CFG or BIN document</string>
+  <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+  <key>UTTypeTagSpecification</key><dict>
+    <key>public.filename-extension</key>
+    <array><string>cfg</string><string>bin</string><string>cfgbin</string><string>objbin</string><string>clobin</string><string>fxbin</string><string>fxbiny</string><string>mevbin</string></array>
+  </dict>
+</dict><dict>
+  <key>UTTypeIdentifier</key><string>$bundle_id.batchcfg</string>
+  <key>UTTypeDescription</key><string>Sienna Editor batchCFG</string>
+  <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+  <key>UTTypeTagSpecification</key><dict>
+    <key>public.filename-extension</key><array><string>batchcfg</string></array>
+  </dict>
+</dict></array>
 </dict></plist>
 EOF
   chmod +x "$bundle/Contents/MacOS/Sienna Editor"

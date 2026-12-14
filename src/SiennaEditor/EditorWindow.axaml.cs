@@ -16,7 +16,7 @@ internal sealed record RecordChoice(int Ordinal, CfgRow Row, string? ListName, i
 public sealed partial class EditorWindow : Window
 {
     private static FilePickerFileType DocumentFileType => new(Translate("Ui.BINAndCFGFiles"))
-    { Patterns = ["*.bin", "*.cfg", "*.objbin", "*.cfgbin", "*.clobin", "*.mevbin", "*.fxbin", "*.fxbiny", "*bin"] };
+    { Patterns = DocumentFiles.AssociatedExtensions.Select(extension => "*" + extension).Append("*bin").ToArray() };
     private static FilePickerFileType AllFiles => new(Translate("Ui.AllFiles")) { Patterns = ["*"] };
     private readonly ObservableCollection<EditorSession> sessions = [];
     private EditorSession active;
@@ -34,7 +34,20 @@ public sealed partial class EditorWindow : Window
     private readonly ObservableCollection<FieldEdit> editors = [];
     private RecordChoice? current;
     private bool changing = true;
-    private bool busy;
+    private bool operationInProgress;
+    private bool busy
+    {
+        get => operationInProgress;
+        set
+        {
+            if (operationInProgress == value) return;
+            operationInProgress = value;
+            if (!value) Avalonia.Threading.Dispatcher.UIThread.Post(() => BecameIdle?.Invoke());
+        }
+    }
+
+    internal bool IsBusy => busy;
+    internal event Action? BecameIdle;
     private bool allowClose;
     private bool HasChanges => dirty || editors.Any(edit => edit.IsChanged || edit.IsLabelChanged);
 
@@ -104,7 +117,7 @@ public sealed partial class EditorWindow : Window
 
     private static bool IsSupportedDrop(IStorageItem item) => item is IStorageFile
         && item.TryGetLocalPath() is not null
-        && (DocumentFiles.IsBinaryFile(item.Name) || item.Name.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase));
+        && DocumentFiles.IsDocumentPath(item.Name);
 
     private void FileDragOver(object? sender, DragEventArgs args)
     {
@@ -459,7 +472,7 @@ public sealed partial class EditorWindow : Window
         await WriteDocumentAsync(path, false, true);
     }
 
-    private static void AtomicWrite(string path, byte[] bytes)
+    internal static void AtomicWrite(string path, byte[] bytes)
     {
         string temporary = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, ".sienna-" + Guid.NewGuid().ToString("N") + ".tmp");
         try

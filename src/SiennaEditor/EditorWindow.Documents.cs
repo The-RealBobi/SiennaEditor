@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using CFGBINManager;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 
 namespace SiennaEditor;
 
@@ -37,10 +38,10 @@ public sealed partial class EditorWindow
         var dialog = new Window
         {
             Width = 570, Height = 540, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize,
-            RequestedThemeVariant = ActualThemeVariant
+            FontFamily = FontFamily, FontSize = FontSize
         };
         settingsWindow = dialog;
+        UiPalette.BindWindow(dialog);
         BindText(dialog, TitleProperty, "Ui.Settings");
         var tags = new CheckBox { IsChecked = active.UseTags };
         BindText(tags, ContentControl.ContentProperty, "Ui.UseFieldTags");
@@ -61,7 +62,7 @@ public sealed partial class EditorWindow
         var close = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
         BindText(close, ContentControl.ContentProperty, "Ui.Close");
         var tagsLabel = new TextBlock { FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 16 };
-        BindText(tagsLabel, TextBlock.TextProperty, "Ui.TagsAndFieldNames");
+        BindText(tagsLabel, TextBlock.TextProperty, "Ui.NamedFields");
         Avalonia.Automation.AutomationProperties.SetAutomationId(reload, "reload-structures");
         Avalonia.Automation.AutomationProperties.SetAutomationId(Profiles, "structure-profiles");
         Avalonia.Automation.AutomationProperties.SetAutomationId(dialog, "settings");
@@ -71,7 +72,7 @@ public sealed partial class EditorWindow
         {
             Margin = new Avalonia.Thickness(22), Spacing = 14, Children =
             {
-                languageRow, tagsLabel, tags, Profiles,
+                languageRow, BuildThemeSettings(), BuildAssociationSettings(), tagsLabel, tags, Profiles,
                 new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { load, reload } },
                 settingsStatus, close
             }
@@ -80,7 +81,7 @@ public sealed partial class EditorWindow
         {
             await RunAsync(Translate("Ui.ReloadStructures"), ReloadStructuresAsync, [Workspace, content]);
         };
-        var general = new TabItem { Content = content };
+        var general = new TabItem { Content = new ScrollViewer { Content = content } };
         var dumps = new TabItem { Content = BuildDumpsTab(dialog) };
         BindText(general, TabItem.HeaderProperty, "Ui.General");
         BindText(dumps, TabItem.HeaderProperty, "Ui.Dumps");
@@ -125,6 +126,94 @@ public sealed partial class EditorWindow
             dialog.Content = null; settingsWindow = null; settingsTabs = null;
         };
         await dialog.ShowDialog(this);
+    }
+
+    private static Control BuildAssociationSettings()
+    {
+        var register = new Button { IsEnabled = DocumentFileAssociation.CanRegister };
+        BindText(register, ContentControl.ContentProperty, "Ui.RegisterFileAssociations");
+        var feedback = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+        if (!register.IsEnabled)
+            BindText(register, ToolTip.TipProperty, "Ui.FileAssociationsRequireDistribution");
+        register.Click += async (_, _) =>
+        {
+            register.IsEnabled = false;
+            feedback.IsVisible = false;
+            try
+            {
+                await DocumentFileAssociation.RegisterAsync();
+                feedback.Text = Translate("Ui.FileAssociationsRegistered");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or
+                System.Security.SecurityException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                System.Diagnostics.Trace.WriteLine(error);
+                feedback.Text = Translate("Ui.CouldNotRegisterFileAssociations");
+            }
+            finally
+            {
+                register.IsEnabled = true;
+                feedback.IsVisible = true;
+            }
+        };
+        return new StackPanel { Spacing = 6, Children = { register, feedback } };
+    }
+
+    private Control BuildThemeSettings()
+    {
+        var label = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        BindText(label, TextBlock.TextProperty, "Ui.ThemeColor");
+        var color = new ColorPicker
+        {
+            Color = Avalonia.Media.Color.Parse(UiPalette.Seed ?? UiPalette.DefaultSeed),
+            IsAlphaEnabled = false,
+            IsHexInputVisible = false
+        };
+        BindText(color, Avalonia.Automation.AutomationProperties.NameProperty, "Ui.ThemeColor");
+        Avalonia.Automation.AutomationProperties.SetAutomationId(color, "theme-color");
+        color.TemplateApplied += (_, _) =>
+        {
+            if (color.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Flyout is not null) is { } opener)
+                BindText(opener, Avalonia.Automation.AutomationProperties.NameProperty, "Ui.ThemeColor");
+        };
+        var apply = new Button();
+        Avalonia.Automation.AutomationProperties.SetAutomationId(apply, "apply-theme");
+        BindText(apply, ContentControl.ContentProperty, "Ui.Apply");
+        var reset = new Button();
+        BindText(reset, ContentControl.ContentProperty, "Ui.RestoreColor");
+        var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+
+        apply.Click += (_, _) => SaveTheme(color.Color);
+        reset.Click += (_, _) => SaveTheme(null);
+        void SaveTheme(Avalonia.Media.Color? selected)
+        {
+            try
+            {
+                UiPalette.Save(selected);
+                color.Color = Avalonia.Media.Color.Parse(UiPalette.Seed ?? UiPalette.DefaultSeed);
+                error.IsVisible = false;
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Trace.WriteLine(failure);
+                error.Text = Translate("Ui.CouldNotSaveTheme");
+                error.IsVisible = true;
+            }
+        }
+
+        return new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12,
+                    Children = { label, color, apply, reset }
+                },
+                error
+            }
+        };
     }
 
     private void StoreNavigation()
