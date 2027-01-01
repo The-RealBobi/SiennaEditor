@@ -10,7 +10,8 @@ internal sealed class VictoryRoadNames(
     Dictionary<uint, (uint Character, uint Override)> tags,
     Dictionary<(uint Id, int Form), string> names,
     Dictionary<uint, uint> mapTags,
-    Dictionary<(uint Id, int Form), string> maps)
+    Dictionary<(uint Id, int Form), string> maps,
+    bool japanese)
 {
     private const string CharacterDirectory = "data/common/gamedata/character";
     private const string MapDirectory = "data/common/gamedata/map";
@@ -86,7 +87,7 @@ internal sealed class VictoryRoadNames(
                 System.Diagnostics.Trace.WriteLine(error);
             }
         }
-        return new(characterTexts, tags, names, mapTags, maps);
+        return new(characterTexts, tags, names, mapTags, maps, locale == "ja");
 
         bool Complete(IEnumerable<string> paths) => paths.Contains(namesPath, StringComparer.Ordinal) &&
             paths.Any(path => FileVersion(path, CharacterDirectory, "chara_base_") is not null) &&
@@ -162,15 +163,25 @@ internal sealed class VictoryRoadNames(
         if (reference.Kind == CharacterReferenceKind.MapName)
             return mapTags.TryGetValue(key, out uint map) ? maps.GetValueOrDefault((map, FullName)) : null;
         if (!tags.TryGetValue(key, out var tag)) return null;
-        int form = reference.Kind switch
-        {
-            CharacterReferenceKind.FirstName => GivenName,
-            CharacterReferenceKind.LastName => FamilyName,
-            _ => FullName
-        };
-        if (tag.Override != 0 && Find(tag.Override) is { } overridden) return overridden;
-        return characterTexts.TryGetValue(tag.Character, out uint id) ? Find(id) : null;
-
-        string? Find(uint textId) => names.GetValueOrDefault((textId, form)) ?? names.GetValueOrDefault((textId, FullName));
+        int form = NameForm(reference.Source);
+        // The game does not fall back to another form for overrides, so the unresolved tag stays visible.
+        if (tag.Override != 0) return names.GetValueOrDefault((tag.Override, form));
+        return characterTexts.TryGetValue(tag.Character, out uint id)
+            ? names.GetValueOrDefault((id, form)) ?? names.GetValueOrDefault((id, FullName))
+            : null;
     }
+
+    // Some prefixes use a different form with international and Japanese names.
+    private int NameForm(string source) => source[1..source.IndexOf(':')] switch
+    {
+        "FST" => GivenName,
+        "LST" => FamilyName,
+        "FLC" => japanese ? FamilyName : GivenName,
+        "FLA" => japanese ? FamilyName : FullName,
+        "FFC" => japanese ? FullName : GivenName,
+        "LFC" => japanese ? FullName : FamilyName,
+        "LAF" => japanese ? GivenName : FamilyName,
+        "FFS" => japanese ? GivenName : FullName,
+        _ => FullName
+    };
 }

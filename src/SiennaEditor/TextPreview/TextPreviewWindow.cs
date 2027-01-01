@@ -177,7 +177,7 @@ internal sealed class TextPreviewWindow : Window
         };
         bool useJapanese = settings.NameStyle == PreviewNameStyle.Japanese;
         string locale = useJapanese ? "ja" : internationalLocale;
-        string? romanizedLocale = documentLocale != "ja" && internationalLocale != "ja" ? internationalLocale : null;
+        string? romanizedLocale = useJapanese && documentLocale != "ja" && internationalLocale != "ja" ? internationalLocale : null;
         bool useEnglishFallback = documentLocale is null && !useJapanese && locale != "en";
         if (namesRequest is { } prior && prior.Locale == locale && prior.RomanizedLocale == romanizedLocale &&
             prior.UseEnglishFallback == useEnglishFallback && prior.Folders.SequenceEqual(settings.Folders))
@@ -202,7 +202,7 @@ internal sealed class TextPreviewWindow : Window
         {
             VictoryRoadNames? loaded = await Task.Run(() =>
                 VictoryRoadNames.Load(settings, locale, request.Token, romanizedLocale) ??
-                (useEnglishFallback ? VictoryRoadNames.Load(settings, "en", request.Token, "en") : null),
+                (useEnglishFallback ? VictoryRoadNames.Load(settings, "en", request.Token) : null),
                 request.Token);
             if (closed || request.IsCancellationRequested) return;
             names = loaded;
