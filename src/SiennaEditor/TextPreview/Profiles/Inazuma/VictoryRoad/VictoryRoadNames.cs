@@ -315,15 +315,25 @@ internal sealed class VictoryRoadNames(
         if (reference.Kind == CharacterReferenceKind.MapName)
             return mapTags.TryGetValue(key, out uint map) ? maps.GetValueOrDefault((map, FullName)) : null;
         if (!tags.TryGetValue(key, out var tag)) return null;
-        int form = reference.Kind switch
-        {
-            CharacterReferenceKind.FirstName => GivenName,
-            CharacterReferenceKind.LastName => FamilyName,
-            _ => FullName
-        };
-        if (tag.Override != 0 && Find(tag.Override) is { } overridden) return overridden;
-        return characterTexts.TryGetValue(tag.Character, out uint id) ? Find(id) : null;
-
-        string? Find(uint textId) => names.GetValueOrDefault((textId, form)) ?? names.GetValueOrDefault((textId, FullName));
+        int form = NameForm(reference.Source);
+        // The game does not fall back to another form for overrides, so the unresolved tag stays visible.
+        if (tag.Override != 0) return names.GetValueOrDefault((tag.Override, form));
+        return characterTexts.TryGetValue(tag.Character, out uint id)
+            ? names.GetValueOrDefault((id, form)) ?? names.GetValueOrDefault((id, FullName))
+            : null;
     }
+
+    // Some prefixes use a different form with international and Japanese names.
+    private int NameForm(string source) => source[1..source.IndexOf(':')] switch
+    {
+        "FST" => GivenName,
+        "LST" => FamilyName,
+        "FLC" => japaneseNames ? FamilyName : GivenName,
+        "FLA" => japaneseNames ? FamilyName : FullName,
+        "FFC" => japaneseNames ? FullName : GivenName,
+        "LFC" => japaneseNames ? FullName : FamilyName,
+        "LAF" => japaneseNames ? GivenName : FamilyName,
+        "FFS" => japaneseNames ? GivenName : FullName,
+        _ => FullName
+    };
 }
