@@ -24,38 +24,59 @@ internal static class VictoryRoadPackReader
     {
         var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var decoder = new CriFsLib();
-        Span<byte> header = stackalloc byte[4];
         foreach (string path in Directory.EnumerateFiles(directory, "*.cpk"))
         {
-            token.ThrowIfCancellationRequested();
-            using var source = new PackStream(path, token);
-            if (source.Read(header) != header.Length || !header.SequenceEqual("CPK "u8))
-                continue;
-            source.Position = 0;
-            using var archive = decoder.CreateCpkReader(source, true);
-            foreach (var member in archive.GetFiles())
-            {
-                if (string.IsNullOrEmpty(member.FileName)) continue;
-                string name = string.IsNullOrEmpty(member.Directory) ? member.FileName : member.Directory.TrimEnd('/') + "/" + member.FileName;
-                if (!matches(name)) continue;
-                token.ThrowIfCancellationRequested();
-                if (member.ExtractSize is < 1 or > MaximumAssetBytes || member.FileSize is < 1 or > MaximumAssetBytes ||
-                    member.FileOffset < 0 || member.FileOffset > source.Length - member.FileSize)
-                    throw new InvalidDataException(Translate("Ui.ARequiredAssetIsMissingOrHas"));
-                using var buffer = archive.ExtractFile(member);
-                if (buffer.Span.Length != member.ExtractSize)
-                    throw new InvalidDataException(Translate("Ui.AGameAssetHasAnUnexpectedSize"));
-                if (result.TryGetValue(name, out var prior))
-                {
-                    if (!prior.AsSpan().SequenceEqual(buffer.Span))
-                        throw new InvalidDataException(Translate("Ui.ConflictingSteamResources"));
-                }
-                else
-                    result.Add(name, buffer.Span.ToArray());
-            }
+            ReadArchive(path, matches, result, decoder, token);
         }
 
         return result;
+    }
+
+    internal static Dictionary<string, byte[]> ReadRouted(string root, IReadOnlyDictionary<string, string> routes,
+        CancellationToken token)
+    {
+        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var decoder = new CriFsLib();
+        foreach (var group in routes.GroupBy(route => route.Value, StringComparer.Ordinal))
+        {
+            string path = VictoryRoadCpkList.ResolvePath(root, group.Key);
+            if (!File.Exists(path)) throw new InvalidDataException(Translate("Ui.ARegisteredGameResourceIsMissing"));
+            var required = group.Select(route => route.Key).ToHashSet(StringComparer.Ordinal);
+            ReadArchive(path, required.Contains, result, decoder, token);
+        }
+        if (result.Count != routes.Count)
+            throw new InvalidDataException(Translate("Ui.ARegisteredGameResourceIsMissing"));
+        return result;
+    }
+
+    private static void ReadArchive(string path, Func<string, bool> matches, Dictionary<string, byte[]> result,
+        CriFsLib decoder, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var source = new PackStream(path, token);
+        Span<byte> header = stackalloc byte[4];
+        if (source.Read(header) != header.Length || !header.SequenceEqual("CPK "u8)) return;
+        source.Position = 0;
+        using var archive = decoder.CreateCpkReader(source, true);
+        foreach (var member in archive.GetFiles())
+        {
+            if (string.IsNullOrEmpty(member.FileName)) continue;
+            string name = string.IsNullOrEmpty(member.Directory) ? member.FileName : member.Directory.TrimEnd('/') + "/" + member.FileName;
+            if (!matches(name)) continue;
+            token.ThrowIfCancellationRequested();
+            if (member.ExtractSize is < 1 or > MaximumAssetBytes || member.FileSize is < 1 or > MaximumAssetBytes ||
+                member.FileOffset < 0 || member.FileOffset > source.Length - member.FileSize)
+                throw new InvalidDataException(Translate("Ui.ARequiredAssetIsMissingOrHas"));
+            using var buffer = archive.ExtractFile(member);
+            if (buffer.Span.Length != member.ExtractSize)
+                throw new InvalidDataException(Translate("Ui.AGameAssetHasAnUnexpectedSize"));
+            if (result.TryGetValue(name, out var prior))
+            {
+                if (!prior.AsSpan().SequenceEqual(buffer.Span))
+                    throw new InvalidDataException(Translate("Ui.ConflictingSteamResources"));
+            }
+            else result.Add(name, buffer.Span.ToArray());
+        }
     }
 
     private static uint[] BuildMaskTable()

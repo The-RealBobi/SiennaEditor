@@ -81,7 +81,19 @@ public sealed partial class EditorWindow
         {
             await RunAsync(Translate("Ui.ReloadStructures"), ReloadStructuresAsync, [Workspace, content]);
         };
-        var general = new TabItem { Content = new ScrollViewer { Content = content } };
+        var version = new TextBlock
+        {
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Margin = new Avalonia.Thickness(22, 0, 22, 16), Opacity = 0.7, FontSize = 12
+        };
+        Avalonia.Automation.AutomationProperties.SetAutomationId(version, "app-version");
+        BindText(version, TextBlock.TextProperty, "Ui.Version",
+            typeof(Program).Assembly.GetName().Version!.ToString(3));
+        var generalContent = new Grid { RowDefinitions = new("*,Auto") };
+        generalContent.Children.Add(new ScrollViewer { Content = content });
+        Grid.SetRow(version, 1);
+        generalContent.Children.Add(version);
+        var general = new TabItem { Content = generalContent };
         var dumps = new TabItem { Content = BuildDumpsTab(dialog) };
         BindText(general, TabItem.HeaderProperty, "Ui.General");
         BindText(dumps, TabItem.HeaderProperty, "Ui.Dumps");

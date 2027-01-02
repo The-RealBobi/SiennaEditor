@@ -44,7 +44,12 @@ public sealed partial class EditorWindow
         var batchFile = new TextBox { IsReadOnly = true, PlaceholderText = Translate("Ui.SelectOrDropABatchCFG") };
         var browse = new Button { Content = Translate("Ui.BrowseButton") };
         DocumentExportFormat[] formats = [DocumentExportFormat.Cfg, DocumentExportFormat.Bin, DocumentExportFormat.Json, DocumentExportFormat.Xml, DocumentExportFormat.Yaml];
-        var format = new ComboBox { ItemsSource = formats.Select(DocumentFiles.ExportLabel).ToArray(), SelectedIndex = 0 };
+        var settings = OneForAllSettings.Read();
+        var format = new ComboBox
+        {
+            ItemsSource = formats.Select(DocumentFiles.ExportLabel).ToArray(),
+            SelectedIndex = Math.Max(0, Array.IndexOf(formats, settings.Format))
+        };
         AutomationProperties.SetName(format, Translate("Ui.OutputFormat"));
         AutomationProperties.SetAutomationId(format, "oneforall-format");
         AutomationProperties.SetAutomationId(sourceList, "oneforall-sources");
@@ -62,9 +67,18 @@ public sealed partial class EditorWindow
         var unpacking = new Grid { Margin = new Thickness(14), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 12 };
         var input = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Children = { batchFile, browse } };
         Grid.SetColumn(browse, 1);
-        var modifiedOnly = new CheckBox { Content = Translate("Ui.ExportOnlyModifiedFiles") };
+        var modifiedOnly = new CheckBox { Content = Translate("Ui.ExportOnlyModifiedFiles"), IsChecked = settings.OnlyModified };
         AutomationProperties.SetAutomationId(modifiedOnly, "oneforall-modified-only");
         ToolTip.SetTip(modifiedOnly, Translate("Ui.SkipFilesThatMatchTheBatchS"));
+        modifiedOnly.IsCheckedChanged += (_, _) =>
+        {
+            settings = settings with { OnlyModified = modifiedOnly.IsChecked == true };
+            SaveSettings();
+        };
+        void SaveSettings()
+        {
+            if (!settings.Save()) status.Text = Translate("Ui.CouldNotSaveOneForAllSetting");
+        }
         var unpackingFooter = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { modifiedOnly, format, unpack } };
         var guide = new TextBlock
         {
@@ -263,6 +277,11 @@ public sealed partial class EditorWindow
             if (string.IsNullOrEmpty(batchFile.Text) || format.SelectedIndex < 0) return;
             string path = batchFile.Text;
             DocumentExportFormat selected = formats[format.SelectedIndex];
+            if (settings.Format != selected)
+            {
+                settings = settings with { Format = selected };
+                SaveSettings();
+            }
             status.Text = Translate("Ui.ReadingBatchCFG");
             string text = await File.ReadAllTextAsync(path, token);
             using var reader = new StringReader(text);

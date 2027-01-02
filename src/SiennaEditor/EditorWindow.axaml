@@ -175,6 +175,7 @@
               </MenuItem>
               <MenuItem x:Name="RenameRecordAction" Header="{DynamicResource Ui.Rename}" Click="RenameRecordClicked" InputGesture="F2" />
               <MenuItem x:Name="DuplicateRecordAction" Header="{DynamicResource Ui.Duplicate}" Click="DuplicateClicked" />
+              <MenuItem x:Name="PreviewRecordAction" Header="{DynamicResource Ui.OpenInTextPreviewer}" Click="PreviewRecordClicked" AutomationProperties.AutomationId="preview-record" />
               <MenuItem x:Name="DeleteRecordsAction" Header="{DynamicResource Ui.RemoveSelected}" Click="DeleteClicked" AutomationProperties.AutomationId="remove-records" />
             </ContextMenu>
           </ListBox.ContextMenu>

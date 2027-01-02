@@ -31,6 +31,16 @@ public sealed partial class EditorWindow
             OpenTextPreview(field);
     }
 
+    private void PreviewRecordClicked(object? sender, RoutedEventArgs args)
+    {
+        if (FindRecordText() is { } field) OpenTextPreview(field);
+    }
+
+    /// <summary>The text of the selected entry, or its first empty one when it has none written.</summary>
+    private FieldEdit? FindRecordText() =>
+        editors.FirstOrDefault(field => field is { IsString: true, IsNull: false, Text.Length: > 0 }) ??
+        editors.FirstOrDefault(field => field.IsString);
+
     private void PreviewMenuLoaded(object? sender, RoutedEventArgs args)
     {
         if (sender is MenuItem item) BindText(item, MenuItem.HeaderProperty, "Ui.Preview");
@@ -120,8 +130,8 @@ public sealed partial class EditorWindow
         {
             textPreview = null;
             previewField = null;
-            if (preview.Speaker != initialSpeaker)
-                SavePreviewPreferences(dumpSettings with { Speaker = preview.Speaker });
+            if (preview.Speaker != initialSpeaker || preview.Appearance != dumpSettings.Appearance)
+                SavePreviewPreferences(dumpSettings with { Speaker = preview.Speaker, Appearance = preview.Appearance });
         };
         preview.SetSource(!fieldMode, field is { IsNull: false } ? field.Text : null, previewFont, dumpSettings, newField: fieldMode, language: language);
         preview.Show(this);
@@ -232,6 +242,16 @@ public sealed partial class EditorWindow
                 SavePreviewPreferences(dumpSettings with { AlwaysOnTop = enabled });
         };
 
+        var guides = new CheckBox { IsChecked = dumpSettings.ShowGuides };
+        BindText(guides, ContentControl.ContentProperty, "Ui.ShowPreviewGuides");
+        guides.IsCheckedChanged += (_, _) =>
+            SavePreviewPreferences(dumpSettings with { ShowGuides = guides.IsChecked == true });
+
+        var followSpeaker = new CheckBox { IsChecked = dumpSettings.FollowSpeaker };
+        BindText(followSpeaker, ContentControl.ContentProperty, "Ui.FollowPreviewSpeaker");
+        followSpeaker.IsCheckedChanged += (_, _) =>
+            SavePreviewPreferences(dumpSettings with { FollowSpeaker = followSpeaker.IsChecked == true });
+
         var nameLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         BindText(nameLabel, TextBlock.TextProperty, "Ui.PreviewNameStyle");
         var international = new ComboBoxItem();
@@ -264,7 +284,7 @@ public sealed partial class EditorWindow
         return new StackPanel
         {
             Margin = new Thickness(22), Spacing = 8, VerticalAlignment = VerticalAlignment.Top,
-            Children = { frameRate, alwaysOnTop, nameRow }
+            Children = { frameRate, alwaysOnTop, guides, followSpeaker, nameRow }
         };
     }
 

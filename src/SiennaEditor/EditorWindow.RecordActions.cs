@@ -41,6 +41,7 @@ public sealed partial class EditorWindow
         AddChildAction.IsEnabled = canAddChild;
         RenameRecordAction.IsEnabled = CanRenameRecord(branch);
         DuplicateRecordAction.IsEnabled = canDuplicate;
+        PreviewRecordAction.IsEnabled = single && FindRecordText() is not null;
         DeleteRecordsAction.IsEnabled = CanRemoveSelectedRecords();
     }
 
